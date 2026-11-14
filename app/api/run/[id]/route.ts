@@ -2,14 +2,37 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { generateVdsDeployScript } from '@/lib/generators/deploymentGenerator';
 import type { ArchitectNode, ArchitectEdge } from '@/lib/types';
+import rateLimit from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
+
+const limiter = rateLimit({
+  interval: 60 * 1000, // 60 seconds
+  uniqueTokenPerInterval: 500,
+});
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const ip = request.headers.get('cf-connecting-ip') ||
+               request.headers.get('x-real-ip') ||
+               request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+               '127.0.0.1';
+
+    try {
+      await limiter.check(30, ip); // 🛡️ Rate limit: Max 30 script generations per minute per IP
+    } catch {
+      return new NextResponse(
+        `#!/usr/bin/env bash\necho "❌ Hata: İstek limiti aşıldı (Rate limit exceeded). Lütfen 1 dakika sonra tekrar deneyin."\nexit 1\n`,
+        {
+          status: 429,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        }
+      );
+    }
+
     const { id } = await params;
     const arch = await db.architecture.findUnique({
       where: { id },

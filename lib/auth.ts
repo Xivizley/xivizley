@@ -58,17 +58,26 @@ export const authOptions: NextAuthOptions = {
             return null;
           }
         }
-        const email = credentials.email.trim();
+        const email = credentials.email.trim().toLowerCase();
+
+        // 🛡️ Defense: Forbid claiming admin accounts via passwordless credentials login
+        const isAdminTarget =
+          email === 'admin@xivizley.com.tr' ||
+          email === 'alperen@xivizley.com.tr' ||
+          (Boolean(process.env['ADMIN_EMAIL']) && email === process.env['ADMIN_EMAIL']?.trim().toLowerCase());
+
+        if (isAdminTarget) {
+          console.warn('[Auth] Attempted passwordless sign-in to protected admin account blocked:', email);
+          return null;
+        }
+
         const name = credentials.name?.trim() || email.split('@')[0] || 'Kullanıcı';
         return {
           id: email,
           name: name,
           email: email,
           image: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(email)}`,
-          role:
-            email === 'admin@xivizley.com.tr' || email === process.env['ADMIN_EMAIL']
-              ? 'ADMIN'
-              : 'USER',
+          role: 'USER',
         };
       },
     }),
@@ -90,13 +99,21 @@ export const authOptions: NextAuthOptions = {
     async signIn() {
       return true;
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, account }) {
       if (user) {
         token.id = user.id || token.sub || 'user_id';
-        token.role =
-          user.email === 'alperen@xivizley.com.tr' || user.email === process.env['ADMIN_EMAIL']
-            ? 'ADMIN'
-            : 'USER';
+        const userEmail = (user.email || '').trim().toLowerCase();
+        const isAdminEmail =
+          userEmail === 'alperen@xivizley.com.tr' ||
+          userEmail === 'admin@xivizley.com.tr' ||
+          (Boolean(process.env['ADMIN_EMAIL']) && userEmail === process.env['ADMIN_EMAIL']?.trim().toLowerCase());
+
+        // 🛡️ Defense: Role escalation protection — only verified OAuth providers (Google / GitHub) can establish ADMIN authority
+        if (isAdminEmail && account && (account.provider === 'google' || account.provider === 'github')) {
+          token.role = 'ADMIN';
+        } else {
+          token.role = 'USER';
+        }
       }
       return token;
     },
