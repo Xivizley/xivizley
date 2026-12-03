@@ -63,9 +63,10 @@ EXPOSE 3000
 
 # Suite compose'u boş bir postgres ile geliyor: şema tabloları olmadan
 # NextAuth oturum yazamıyor, DB kullanan sayfalar 500/502 dönüyor.
-# db push idempotent: şemayı veritabanıyla eşitler. Şema ile veritabanı
-# arasında "veri kaybı" gerektiren bir fark varsa (şemada olmayan artık
-# tablo vb.) Prisma onay ister; TTY yokken bu hata olur ve konteyner
-# restart döngüsüne girerdi. Bu yüzden hata fatal değil: uyarı basılıp
-# panel yine ayağa kalkıyor (tablolar eksikse /feed & giriş 500 verir).
-CMD ["sh", "-c", "npx prisma db push --skip-generate || echo '[hub] UYARI: Prisma semasi esitlenemedi (yukariya bak)'; exec node node_modules/next/dist/bin/next start"]
+# db push idempotent: şemayı veritabanıyla eşitler.
+# NOT: Prisma 7'de `db push` bayrakları yalnızca --accept-data-loss /
+# --force-reset / --config / --schema / --url. `--skip-generate` kaldırıldı;
+# verilirse CLI bilinmeyen bayrak diye help basıp exit 1 veriyor (panel
+# tablolar oluşmadan açılıyordu).
+# Hata fatal değil: uyarı basılıp panel yine ayağa kalkıyor.
+CMD ["sh", "-c", "npx prisma db push || echo '[hub] UYARI: Prisma semasi esitlenemedi (yukariya bak)'; exec node node_modules/next/dist/bin/next start"]
