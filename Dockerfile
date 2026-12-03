@@ -1,15 +1,29 @@
 # Multi-stage Dockerfile for XIVIZLEY Platform (Self-Hosted)
-# Node.js 20 Alpine for lightweight, secure, and fast container builds
+# Node.js 22 Alpine: Prisma 7 ve zincirleme bağımlılıkları Node >= 22 istiyor.
+# (Next 16 Node 22 ile uyumlu; Node 20'de "unsupported engine" uyarısı vardı.)
 
-FROM node:20-alpine AS base
+FROM node:22-alpine AS base
 WORKDIR /app
 RUN apk add --no-cache libc6-compat
-RUN corepack enable && corepack prepare pnpm@latest --activate
+# pnpm sürümü sabit: "pnpm@latest" her major atladığında build kırılıyor
+# (pnpm 12, onaysız bağımlılık build script'lerini hata saymaya başladı).
+RUN corepack enable && corepack prepare pnpm@12.26.0 --activate
 
 # 1. Install dependencies
 FROM base AS deps
 COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma
+# pnpm 12, onay verilmeyen build script'lerinde ERR_PNPM_IGNORED_BUILDS ile duruyor.
+# Onay listesi yalnızca imaj içinde tanımlanır; repo'daki pnpm/npm davranışı
+# (Vercel, yerel geliştirme) değişmez.
+RUN printf '%s\n' \
+      'allowBuilds:' \
+      '  prisma: true' \
+      "  '@prisma/engines': true" \
+      '  esbuild: true' \
+      '  core-js: true' \
+      '  unrs-resolver: true' \
+      > pnpm-workspace.yaml
 RUN pnpm install --frozen-lockfile
 
 # 2. Build application
