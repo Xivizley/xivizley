@@ -16,11 +16,21 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-// Vercel / Neon Serverless connection
-const connectionString = process.env['DATABASE_URL'] || 'postgresql://neondb_owner:npg_Ajx3a8CQPcLG@ep-soft-band-aybb4g5f-pooler.c-5.us-east-2.aws.neon.tech/neondb?sslmode=require';
+// Bağlantı adresi yalnızca ortamdan gelir. (Önceden buraya gömülü bir Neon
+// kimlik bilgisi vardı; public repo olduğu için sızdı ve kaldırıldı.)
+const connectionString = process.env['DATABASE_URL'] ?? '';
+
+// Self-hosted postgres (compose servis adı 'postgres', localhost/127.0.0.1) TLS
+// sunmuyor. node-postgres'e ssl nesnesi verilirse TLS zorunlu olur ve TLS'siz
+// sunucuya bağlantı "does not support SSL connections" ile düşer. Uzak yönetilen
+// sağlayıcılar (Neon vb.) ise TLS istiyor: yalnız onlarda ssl açıyoruz.
+const isPrivateHost = /^postgres(ql)?:\/\/[^@]*@(postgres|localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//.test(
+  connectionString
+);
+
 const pool = new Pool({
   connectionString,
-  ssl: { rejectUnauthorized: false },
+  ...(connectionString && !isPrivateHost ? { ssl: { rejectUnauthorized: false } } : {}),
 });
 const adapter = new PrismaPg(pool);
 

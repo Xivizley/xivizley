@@ -45,15 +45,23 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
+# Prisma CLI önbelleğini yazabilmesi için yazılabilir bir HOME gerekli.
+RUN mkdir -p /home/nextjs && chown nextjs:nodejs /home/nextjs
+ENV HOME=/home/nextjs
 
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/prisma ./prisma
+# Prisma v7 veritabanı adresini bu dosyadan okuyor (db push için şart).
+COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 
 USER nextjs
 
 EXPOSE 3000
 
-CMD ["node", "node_modules/next/dist/bin/next", "start"]
+# Suite compose'u boş bir postgres ile geliyor: şema tabloları olmadan
+# NextAuth oturum yazamıyor ve DB kullanan sayfalar 500 dönüyor.
+# db push idempotent: her açılışta şemayı veritabanıyla eşitler.
+CMD ["sh", "-c", "npx prisma db push --skip-generate && exec node node_modules/next/dist/bin/next start"]
