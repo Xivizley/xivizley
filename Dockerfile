@@ -62,6 +62,10 @@ USER nextjs
 EXPOSE 3000
 
 # Suite compose'u boş bir postgres ile geliyor: şema tabloları olmadan
-# NextAuth oturum yazamıyor ve DB kullanan sayfalar 500 dönüyor.
-# db push idempotent: her açılışta şemayı veritabanıyla eşitler.
-CMD ["sh", "-c", "npx prisma db push --skip-generate && exec node node_modules/next/dist/bin/next start"]
+# NextAuth oturum yazamıyor, DB kullanan sayfalar 500/502 dönüyor.
+# db push idempotent: şemayı veritabanıyla eşitler. Şema ile veritabanı
+# arasında "veri kaybı" gerektiren bir fark varsa (şemada olmayan artık
+# tablo vb.) Prisma onay ister; TTY yokken bu hata olur ve konteyner
+# restart döngüsüne girerdi. Bu yüzden hata fatal değil: uyarı basılıp
+# panel yine ayağa kalkıyor (tablolar eksikse /feed & giriş 500 verir).
+CMD ["sh", "-c", "npx prisma db push --skip-generate || echo '[hub] UYARI: Prisma semasi esitlenemedi (yukariya bak)'; exec node node_modules/next/dist/bin/next start"]
