@@ -17,6 +17,7 @@ COPY prisma ./prisma
 # Onay listesi yalnızca imaj içinde tanımlanır; repo'daki pnpm/npm davranışı
 # (Vercel, yerel geliştirme) değişmez.
 RUN printf '%s\n' \
+      'strictDepBuilds: false' \
       'allowBuilds:' \
       '  prisma: true' \
       "  '@prisma/engines': true" \
