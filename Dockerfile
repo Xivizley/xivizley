@@ -49,13 +49,16 @@ RUN adduser --system --uid 1001 nextjs
 RUN mkdir -p /home/nextjs && chown nextjs:nodejs /home/nextjs
 ENV HOME=/home/nextjs
 
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/.next ./.next
+# --chown şart: ISR/revalidate eden sayfalar (.next/server/app/*.html) ve
+# .next/cache çalışma anında yazılıyor. root sahipli kopyalanınca
+# "EACCES: permission denied, open '/app/.next/server/app/feed.html'" çıkıyor.
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
 COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/prisma ./prisma
+COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
+COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 # Prisma v7 veritabanı adresini bu dosyadan okuyor (db push için şart).
-COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
+COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
 
 USER nextjs
 
