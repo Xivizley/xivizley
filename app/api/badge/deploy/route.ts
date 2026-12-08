@@ -1,17 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { escapeHtml } from '@/lib/security/http';
 
 export const dynamic = 'force-dynamic';
+
+const ALLOWED_THEMES = new Set(['aurora', 'cyan', 'dark']);
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
 
-  const label = searchParams.get('label') || 'XIVIZLEY';
-  const status = searchParams.get('status') || searchParams.get('text') || 'Deploy Stack';
-  const theme = searchParams.get('theme') || 'aurora'; // 'aurora' | 'cyan' | 'dark'
+  const rawLabel = (searchParams.get('label') || 'XIVIZLEY').slice(0, 40);
+  const rawStatus = (searchParams.get('status') || searchParams.get('text') || 'Deploy Stack').slice(0, 40);
+  const rawTheme = searchParams.get('theme') || 'aurora';
+  const theme = ALLOWED_THEMES.has(rawTheme) ? rawTheme : 'aurora';
 
-  // Estimate text widths for dynamic SVG layout
-  const labelWidth = Math.max(54, Math.round(label.length * 7.2) + 20);
-  const statusWidth = Math.max(86, Math.round(status.length * 7.4) + 24);
+  const label = escapeHtml(rawLabel);
+  const status = escapeHtml(rawStatus);
+
+  // Estimate text widths from raw unescaped lengths for accurate SVG layout
+  const labelWidth = Math.max(54, Math.round(rawLabel.length * 7.2) + 20);
+  const statusWidth = Math.max(86, Math.round(rawStatus.length * 7.4) + 24);
   const totalWidth = labelWidth + statusWidth;
   const height = 28;
 
@@ -78,6 +85,8 @@ export async function GET(req: NextRequest) {
     status: 200,
     headers: {
       'Content-Type': 'image/svg+xml; charset=utf-8',
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
+      'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800',
     },
   });

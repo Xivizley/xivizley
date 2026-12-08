@@ -1,0 +1,72 @@
+# ============================================================
+# XIVIZLEY — gitleaks yapılandırması
+# ============================================================
+#
+# Neden: 24.11.2026 oturumunda varsayılan gitleaks kurallarının Neon
+# (`npg_`) veritabanı parolasını KAÇIRDIĞI görüldü. Bu dosya, projeye özel
+# sır biçimlerini ekler ve test fixture'ları ile belgelenmiş yer tutucuları
+# gürültüden ayırır.
+#
+# Kullanım:
+#   gitleaks git  . --config .gitleaks.toml --redact   # commit aralığı
+#   gitleaks dir  . --config .gitleaks.toml --redact   # çalışma ağacı
+#   gitleaks git --staged --config .gitleaks.toml      # pre-commit (.githooks)
+#
+# Kural: bu dosyaya ASLA gerçek sır değeri yazılmaz — yalnızca desen.
+
+title = "XIVIZLEY secret scanning policy"
+
+[extend]
+# Gitleaks varsayılan kural seti (AWS/GCP/Stripe/private-key vb.) korunur.
+useDefault = true
+
+# ── Projeye özel kurallar ───────────────────────────────────
+
+[[rules]]
+id = "xivizley-neon-db-password"
+description = "Neon serverless Postgres parolası (npg_ öneki)"
+regex = '''\bnpg_[A-Za-z0-9]{12,}\b'''
+keywords = ["npg_"]
+
+[[rules]]
+id = "xivizley-postgres-url-credentials"
+description = "Parola gömülü PostgreSQL bağlantı dizesi"
+regex = '''postgres(?:ql)?://[^\s:'"<>/]+:[^\s@'"<>/]{6,}@[^\s'"<>/]+'''
+keywords = ["postgres://", "postgresql://"]
+
+[[rules]]
+id = "xivizley-turnstile-secret"
+description = "Cloudflare Turnstile gizli anahtarı"
+regex = '''0x4AAAAAAA[A-Za-z0-9_-]{8,}'''
+keywords = ["0x4AAAAAAA"]
+
+[[rules]]
+id = "xivizley-sendpulse-credential"
+description = "SendPulse / SMTP kimlik bilgisi ataması"
+regex = '''(?i)\b(?:sendpulse|smtp)[A-Za-z0-9_]*(?:key|token|pass|secret)?["']?\s*[:=]\s*["']?[A-Za-z0-9._-]{20,}'''
+keywords = ["sendpulse", "smtp"]
+
+[[rules]]
+id = "xivizley-durum-signing-key"
+description = "XIVIZLEY /durum imzalama özel anahtarı (PEM)"
+regex = '''XIVIZLEY_SIGNING_PRIVATE_KEY\s*=\s*["']?-----BEGIN'''
+keywords = ["XIVIZLEY_SIGNING_PRIVATE_KEY"]
+
+# ── İzin listesi ────────────────────────────────────────────
+
+[allowlist]
+description = "Test fixture'ları ve belgelenmiş yer tutucular gerçek sır değildir"
+paths = [
+  # Testlerde kasıtlı sahte değerler (TEST_FIXTURE_* önekiyle) kullanılır.
+  '''scripts/test_flagship_suite\.ts''',
+]
+regexes = [
+  # Katalogdaki "buraya kendi değerini yaz" yer tutucuları
+  '''CHANGE_ME[A-Za-z0-9_]*''',
+  '''YOUR_[A-Z0-9_]+''',
+  # compose/.env çıktısındaki ${VAR:?mesaj} referansları (değer .env'de üretilir)
+  '''\$\{[A-Z0-9_]+:\?[^}]*\}''',
+  # Test fixture ve örnek değerler
+  '''TEST_FIXTURE[A-Za-z0-9_]*''',
+  '''(?i)(?:change[-_]?me|placeholder|dummy|your[-_]|example)[A-Za-z0-9_.-]*''',
+]

@@ -27,6 +27,24 @@ export interface BackupGenerationResult {
   detectedVolumes: string[];
 }
 
+/**
+ * Sentinel used when encryption is requested without a passphrase.
+ * It is intentionally NOT a usable key: generated scripts must fail loudly
+ * instead of silently encrypting with a well-known default.
+ */
+export const BACKUP_PASSWORD_PLACEHOLDER = 'CHANGE_ME_BEFORE_USE';
+
+/**
+ * Generates a fresh AES-256 passphrase (12 random bytes → 24 hex chars, `xiv-` prefixed).
+ * Uses the Web Crypto API, available in every browser and in Node 19+.
+ */
+export function generateBackupPassword(): string {
+  const bytes = new Uint8Array(12);
+  globalThis.crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `xiv-${hex}`;
+}
+
 export function generateBackupSuite(
   nodes: Node<ModuleNodeData>[],
   options: Partial<BackupConfigOptions> = {}
@@ -35,7 +53,7 @@ export function generateBackupSuite(
   const retentionDays = options.retentionDays || 7;
   const cronSchedule = options.cronSchedule || '0 3 * * *';
   const enableEncryption = options.enableEncryption || false;
-  const encryptionPassword = options.encryptionPassword || 'CHANGE_THIS_BACKUP_KEY_2026';
+  const encryptionPassword = options.encryptionPassword?.trim() || BACKUP_PASSWORD_PLACEHOLDER;
   const discordWebhook = options.discordWebhook || '';
 
   const detectedDatabases: Array<{ name: string; type: string; command: string }> = [];
@@ -201,8 +219,27 @@ fi
 ${
   enableEncryption
     ? `# 4. AES-256 Şifreleme Uygula
+if [ "${encryptionPassword}" = "${BACKUP_PASSWORD_PLACEHOLDER}" ]; then
+  log "❌ Şifreleme parolası değiştirilmedi. Bu script'i çalıştırmadan önce parolayı belirleyin."
+  exit 1
+fi
+# Parola kaynağı (öncelik sırası):
+#   1) XIVIZLEY_BACKUP_PASS ortam değişkeni   (cron / CI için önerilir)
+#   2) ${backupDir}/backup.pass dosyası        (chmod 600 önerilir)
+#   3) Etkileşimli terminal                   (girdi ekrana yazılmaz)
+#   4) Bu script'e gömülü değer
+BACKUP_PASS="\${XIVIZLEY_BACKUP_PASS:-}"
+if [ -z "\$BACKUP_PASS" ] && [ -f "${backupDir}/backup.pass" ]; then
+  BACKUP_PASS="\$(tr -d '\\r\\n' < "${backupDir}/backup.pass")"
+fi
+if [ -z "\$BACKUP_PASS" ] && [ -t 0 ]; then
+  read -r -s -p "🔑 Yedek şifreleme parolası: " BACKUP_PASS; echo
+fi
+BACKUP_PASS="\${BACKUP_PASS:-${encryptionPassword}}"
+export BACKUP_PASS
 log "🔐 Arşiv AES-256 CBC ile şifreleniyor..."
-openssl enc -aes-256-cbc -salt -pbkdf2 -in "\$FINAL_FILE" -out "\$FINAL_FILE.enc" -pass pass:"${encryptionPassword}"
+openssl enc -aes-256-cbc -salt -pbkdf2 -in "\$FINAL_FILE" -out "\$FINAL_FILE.enc" -pass env:BACKUP_PASS
+unset BACKUP_PASS
 rm -f "\$FINAL_FILE"
 FINAL_FILE="\$FINAL_FILE.enc"
 `
@@ -218,7 +255,7 @@ find "\$BACKUP_ROOT" -type f -name "xivizley_backup_*" -mtime +\$RETENTION_DAYS 
 
 BACKUP_SIZE=$(du -h "\$FINAL_FILE" | cut -f1)
 log "✅ Yedekleme başarıyla tamamlandı! Boyut: \$BACKUP_SIZE -> \$FINAL_FILE"
-notify_discord "SUCCESS" "Yedekleme başarıyla oluşturuldu!\\n📁 **Dosya:** \`\$ARCHIVE_NAME\`\\n💾 **Boyut:** \`\$BACKUP_SIZE\`\\n⏳ **Saklama Süresi:** ${retentionDays} gün"
+notify_discord "SUCCESS" "Yedekleme başarıyla oluşturuldu!\\n📁 **Dosya:** \\\`$ARCHIVE_NAME\\\`\\n💾 **Boyut:** \\\`$BACKUP_SIZE\\\`\\n⏳ **Saklama Süresi:** ${retentionDays} gün"
 
 exit 0
 `;
@@ -254,7 +291,22 @@ mkdir -p "\$RESTORE_TEMP"
 ${
   enableEncryption
     ? `echo "🔐 [2/4] AES-256 Şifreli yedek çözülüyor..."
-openssl enc -d -aes-256-cbc -pbkdf2 -in "\$ARCHIVE_PATH" -out "\$RESTORE_TEMP/unencrypted.tar.gz" -pass pass:"${encryptionPassword}"
+if [ "${encryptionPassword}" = "${BACKUP_PASSWORD_PLACEHOLDER}" ]; then
+  echo "❌ Bu arşiv geçerli bir parola ile şifrelenmedi. restore.sh içindeki parolayı güncelleyin."
+  exit 1
+fi
+# Parola kaynağı (öncelik sırası): XIVIZLEY_BACKUP_PASS > ${backupDir}/backup.pass > TTY sor > gömülü değer
+BACKUP_PASS="\${XIVIZLEY_BACKUP_PASS:-}"
+if [ -z "\$BACKUP_PASS" ] && [ -f "${backupDir}/backup.pass" ]; then
+  BACKUP_PASS="\$(tr -d '\\r\\n' < "${backupDir}/backup.pass")"
+fi
+if [ -z "\$BACKUP_PASS" ] && [ -t 0 ]; then
+  read -r -s -p "🔑 Yedek şifreleme parolası: " BACKUP_PASS; echo
+fi
+BACKUP_PASS="\${BACKUP_PASS:-${encryptionPassword}}"
+export BACKUP_PASS
+openssl enc -d -aes-256-cbc -pbkdf2 -in "\$ARCHIVE_PATH" -out "\$RESTORE_TEMP/unencrypted.tar.gz" -pass env:BACKUP_PASS
+unset BACKUP_PASS
 TARGET_ARCHIVE="\$RESTORE_TEMP/unencrypted.tar.gz"
 `
     : `TARGET_ARCHIVE="\$ARCHIVE_PATH"`

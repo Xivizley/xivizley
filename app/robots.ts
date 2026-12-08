@@ -1,7 +1,10 @@
 import { MetadataRoute } from 'next';
+import { SITE_URL, absoluteUrl } from '@/lib/constants/site';
 
 export default function robots(): MetadataRoute.Robots {
-  const privateRoutes = ['/api/', '/login', '/durum'];
+  // Scripts and session-bound pages: nothing worth indexing, and a bash
+  // installer showing up in search results only confuses users.
+  const privateRoutes = ['/api/', '/login', '/durum', '/os', '/suite/install'];
 
   return {
     rules: [
@@ -11,6 +14,9 @@ export default function robots(): MetadataRoute.Robots {
         disallow: privateRoutes,
       },
       {
+        // AI crawlers get the whole public site. Enumerating individual pages
+        // here used to drift from the real route table (e.g. /suite was
+        // missing), silently hiding flagship pages from AI answers.
         userAgent: [
           'GPTBot',
           'OAI-SearchBot',
@@ -26,10 +32,12 @@ export default function robots(): MetadataRoute.Robots {
           'Amazonbot',
           'DuckAssistBot',
         ],
-        allow: ['/', '/llms.txt', '/compare', '/architect', '/templates', '/blog', '/forum', '/guide'],
+        allow: '/',
         disallow: privateRoutes,
       },
     ],
-    sitemap: 'https://xivizley.com.tr/sitemap.xml',
+    sitemap: absoluteUrl('/sitemap.xml'),
+    host: SITE_URL,
   };
 }
+

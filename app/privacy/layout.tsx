@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { buildAlternates } from '@/lib/metadata';
 
 export const metadata: Metadata = {
   title: 'Gizlilik ve Güvenlik Politikası',
@@ -7,6 +8,7 @@ export const metadata: Metadata = {
     title: 'Gizlilik Politikası — XIVIZLEY',
     description: 'Şeffaf ve güvenli veri mimarisi: Sıfır veri saklama politikası.',
   },
+  alternates: buildAlternates('/privacy'),
 };
 
 export default function PrivacyLayout({ children }: { children: React.ReactNode }) {

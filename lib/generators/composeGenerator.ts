@@ -10,6 +10,7 @@
 
 import { MODULE_CATALOG, MINECRAFT_PLUGINS, FIVEM_PLUGINS } from '@/lib/data/modules';
 import { generateVdsDeployScript } from './deploymentGenerator';
+import { envVarReference, serviceSecretKey, shouldGenerateSecret } from './secrets';
 import type { ArchitectNode, ArchitectEdge, GeneratedCode } from '@/lib/types';
 
 // ─── Helpers ────────────────────────────────────────────────
@@ -144,6 +145,9 @@ function generateSingleServiceBlock(
 
   const moduleDef = MODULE_CATALOG.find((m) => m.id === moduleId);
   if (!isCustom && !moduleDef) return null;
+  // Platform modules without an image (Docker Engine itself) are the host
+  // runtime, not containers — emitting a block would yield `image: :`.
+  if (!isCustom && moduleDef && !moduleDef.dockerImage) return null;
 
   const serviceName = serviceInfo.serviceName;
   const lines: string[] = [];
@@ -231,8 +235,15 @@ function generateSingleServiceBlock(
     }
   } else if (moduleDef) {
     for (const envDef of moduleDef.environment) {
-      const val = envOverrides[envDef.key] ?? envDef.defaultValue ?? '';
-      envList.push({ key: envDef.key, value: String(val) });
+      const override = envOverrides[envDef.key];
+      const defaultValue = String(envDef.defaultValue ?? '');
+      // Sır değişkenleri compose dosyasına literal olarak yazılmaz:
+      // compose içinde ${KEY:?mesaj} referansı, gerçek değer .env dosyasında.
+      const value =
+        override === undefined && shouldGenerateSecret(envDef.key, defaultValue, Boolean(envDef.secret))
+          ? envVarReference(serviceSecretKey(serviceInfo.serviceName, envDef.key))
+          : String(override ?? defaultValue);
+      envList.push({ key: envDef.key, value });
     }
   }
 

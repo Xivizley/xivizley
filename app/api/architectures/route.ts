@@ -11,11 +11,28 @@ import { db } from '@/lib/db';
 import type { ArchitectureDTO } from '@/lib/types';
 import rateLimit from '@/lib/rateLimit';
 import { verifyTurnstileToken } from '@/lib/turnstile';
+import { getClientIp } from '@/lib/security/http';
 
 const limiter = rateLimit({
   interval: 60 * 1000, // 60 seconds
   uniqueTokenPerInterval: 500, // Max 500 users per second
 });
+
+const MAX_CANVAS_JSON_BYTES = 256 * 1024; // 256 KB
+const MAX_THUMBNAIL_LENGTH = 128 * 1024; // 128 KB
+
+function sanitizeThumbnail(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > MAX_THUMBNAIL_LENGTH) return null;
+  if (
+    /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed) ||
+    trimmed.startsWith('https://')
+  ) {
+    return trimmed;
+  }
+  return null;
+}
 
 export async function GET() {
   try {
@@ -53,7 +70,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const ip = request.headers.get('x-forwarded-for') || '127.0.0.1';
+    const ip = getClientIp(request);
     try {
       await limiter.check(5, ip); // 5 requests per minute
     } catch {
@@ -74,20 +91,29 @@ export async function POST(request: Request) {
       turnstileToken?: unknown;
     };
 
-    // Verify Turnstile if token is provided
-    if (body.turnstileToken && typeof body.turnstileToken === 'string') {
+    // Enforce Turnstile in production when secret key is configured; otherwise verify if token provided
+    const isProduction = process.env.NODE_ENV === 'production';
+    const turnstileSecret = process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY?.trim();
+    if ((isProduction && turnstileSecret) || (turnstileSecret && body.turnstileToken)) {
+      if (typeof body.turnstileToken !== 'string' || !body.turnstileToken.trim()) {
+        return NextResponse.json({ error: 'Güvenlik doğrulaması gereklidir' }, { status: 403 });
+      }
       const verifyRes = await verifyTurnstileToken(body.turnstileToken, ip);
       if (!verifyRes.success) {
         return NextResponse.json({ error: 'Güvenlik doğrulaması başarısız oldu' }, { status: 403 });
       }
     }
 
-    // Validate required fields
+    // Validate required fields & payload bounds
     if (typeof body.title !== 'string' || body.title.trim().length === 0) {
       return NextResponse.json({ error: 'Title is required' }, { status: 400 });
     }
-    if (typeof body.canvasJson !== 'string' || body.canvasJson.trim().length === 0) {
-      return NextResponse.json({ error: 'canvasJson is required' }, { status: 400 });
+    if (
+      typeof body.canvasJson !== 'string' ||
+      body.canvasJson.trim().length === 0 ||
+      Buffer.byteLength(body.canvasJson, 'utf8') > MAX_CANVAS_JSON_BYTES
+    ) {
+      return NextResponse.json({ error: 'canvasJson is missing or exceeds 256 KB limit' }, { status: 400 });
     }
 
     // Validate canvasJson is valid JSON
@@ -104,7 +130,7 @@ export async function POST(request: Request) {
           ? body.description.trim().slice(0, 500)
           : null,
         canvasJson: body.canvasJson,
-        thumbnail: typeof body.thumbnail === 'string' ? body.thumbnail : null,
+        thumbnail: sanitizeThumbnail(body.thumbnail),
         isPublic: body.isPublic === false ? false : true,
         userId: session.user.id,
       },

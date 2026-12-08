@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
+import { useI18nStore } from '@/lib/i18n/store';
 import { X, Sparkles, CheckCircle2, ShieldCheck, Terminal, Cpu, ArrowRight, Loader2, Gift } from 'lucide-react';
 import { TurnstileWidget } from './TurnstileWidget';
 
@@ -13,7 +14,9 @@ export function openLeadMagnetModal() {
 
 export function LeadMagnetModal() {
   const pathname = usePathname();
+  const { lang } = useI18nStore();
   const isArchitect = pathname?.startsWith('/architect');
+  const isEnglishRoute = pathname === '/en' || !!pathname?.startsWith('/en/') || lang === 'en';
   const [isOpen, setIsOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
@@ -41,7 +44,7 @@ export function LeadMagnetModal() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !email.includes('@')) {
-      setError('Lütfen geçerli bir e-posta adresi giriniz.');
+      setError(isEnglishRoute ? 'Please enter a valid email address.' : 'Lütfen geçerli bir e-posta adresi giriniz.');
       return;
     }
 
@@ -57,7 +60,7 @@ export function LeadMagnetModal() {
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Bir hata oluştu.');
+        throw new Error(data.error || (isEnglishRoute ? 'An error occurred.' : 'Bir hata oluştu.'));
       }
 
       setSuccess(true);
@@ -66,7 +69,7 @@ export function LeadMagnetModal() {
         setIsOpen(false);
       }, 3500);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'İşlem tamamlanamadı.');
+      setError(err instanceof Error ? err.message : (isEnglishRoute ? 'Could not complete request.' : 'İşlem tamamlanamadı.'));
     } finally {
       setLoading(false);
     }
@@ -80,11 +83,13 @@ export function LeadMagnetModal() {
           <button
             onClick={() => setIsOpen(true)}
             className="group flex items-center gap-2 rounded-full border border-cyan-500/40 bg-[#0c1220]/90 px-3.5 py-2 text-xs font-semibold text-cyan-300 shadow-[0_0_20px_rgba(6,182,212,0.2)] backdrop-blur-md transition-all hover:border-cyan-400 hover:bg-cyan-950/60 hover:text-white hover:scale-105 active:scale-95"
-            title="Ücretsiz Self-Host Rehberi & Şablonları"
+            title={isEnglishRoute ? 'Free Self-Hosting Guide & Templates' : 'Ücretsiz Self-Host Rehberi & Şablonları'}
           >
             <Gift className="h-4 w-4 text-pink-400 group-hover:rotate-12 transition-transform" />
-            <span className="hidden sm:inline">Ücretsiz Self-Host Rehberi</span>
-            <span className="sm:hidden">Rehber</span>
+            <span className="hidden sm:inline">
+              {isEnglishRoute ? 'Free Self-Hosting Guide' : 'Ücretsiz Self-Host Rehberi'}
+            </span>
+            <span className="sm:hidden">{isEnglishRoute ? 'Guide' : 'Rehber'}</span>
             <span className="flex h-2 w-2 rounded-full bg-cyan-400 animate-ping" />
           </button>
         </div>
@@ -108,7 +113,7 @@ export function LeadMagnetModal() {
             <button
               onClick={dismissModal}
               className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 transition-colors"
-              aria-label="Kapat"
+              aria-label={isEnglishRoute ? 'Close' : 'Kapat'}
             >
               <X className="w-5 h-5" />
             </button>
@@ -118,9 +123,21 @@ export function LeadMagnetModal() {
                 <div className="w-14 h-14 mx-auto rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center">
                   <CheckCircle2 className="w-8 h-8 text-emerald-400" />
                 </div>
-                <h3 className="text-lg font-bold text-slate-100">Rehber Yola Çıktı! 🚀</h3>
+                <h3 className="text-lg font-bold text-slate-100">
+                  {isEnglishRoute ? 'Guide on Its Way! 🚀' : 'Rehber Yola Çıktı! 🚀'}
+                </h3>
                 <p className="text-xs text-slate-400 max-w-xs mx-auto">
-                  Self-host başlangıç şablonları ve hoş geldin e-postan <span className="text-cyan-400 font-mono">{email}</span> adresine gönderildi.
+                  {isEnglishRoute ? (
+                    <>
+                      Self-host starting templates and your welcome email have been sent to{' '}
+                      <span className="text-cyan-400 font-mono">{email}</span>.
+                    </>
+                  ) : (
+                    <>
+                      Self-host başlangıç şablonları ve hoş geldin e-postan{' '}
+                      <span className="text-cyan-400 font-mono">{email}</span> adresine gönderildi.
+                    </>
+                  )}
                 </p>
               </div>
             ) : (
@@ -128,16 +145,26 @@ export function LeadMagnetModal() {
                 {/* Header Badge */}
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-cyan-500/30 bg-cyan-950/40 text-[11px] font-semibold text-cyan-300">
                   <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>ÜCRETSİZ SELF-HOST REHBERİ &amp; ŞABLONLARI</span>
+                  <span>
+                    {isEnglishRoute
+                      ? 'FREE SELF-HOST GUIDE & TEMPLATES'
+                      : 'ÜCRETSİZ SELF-HOST REHBERİ & ŞABLONLARI'}
+                  </span>
                 </div>
 
                 {/* Title & Description */}
                 <div>
                   <h2 className="text-xl font-extrabold text-slate-100 tracking-tight leading-snug">
-                    Docker Stack&apos;ini Sıfır Çakışmayla Kur 🛠️
+                    {isEnglishRoute ? (
+                      'Deploy Your Docker Stack with Zero Conflicts 🛠️'
+                    ) : (
+                      <>Docker Stack&apos;ini Sıfır Çakışmayla Kur 🛠️</>
+                    )}
                   </h2>
                   <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                    150 popüler servis için hazırlanmış hazır mimari konfigürasyonları, port rehberleri ve 1-tıkla kurulum betikleri gelen kutunda.
+                    {isEnglishRoute
+                      ? 'Pre-configured architectural blueprints, port conflict guides, and 1-click deployment scripts for 150 popular services delivered to your inbox.'
+                      : '150 popüler servis için hazırlanmış hazır mimari konfigürasyonları, port rehberleri ve 1-tıkla kurulum betikleri gelen kutunda.'}
                   </p>
                 </div>
 
@@ -145,15 +172,27 @@ export function LeadMagnetModal() {
                 <div className="space-y-2 py-1">
                   <div className="flex items-center gap-2.5 text-xs text-slate-300">
                     <ShieldCheck className="w-4 h-4 text-cyan-400 shrink-0" />
-                    <span>Port 80, 443 ve 53 çakışma çözüm matrisi</span>
+                    <span>
+                      {isEnglishRoute
+                        ? 'Port 80, 443, and 53 conflict resolution matrix'
+                        : 'Port 80, 443 ve 53 çakışma çözüm matrisi'}
+                    </span>
                   </div>
                   <div className="flex items-center gap-2.5 text-xs text-slate-300">
                     <Terminal className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Tek tıkla VDS kurulum scriptleri (curl | bash)</span>
+                    <span>
+                      {isEnglishRoute
+                        ? 'One-click VDS deployment scripts (npx xivizley / bash)'
+                        : 'Tek tıkla VDS kurulum scriptleri (npx xivizley / bash)'}
+                    </span>
                   </div>
                   <div className="flex items-center gap-2.5 text-xs text-slate-300">
                     <Cpu className="w-4 h-4 text-indigo-400 shrink-0" />
-                    <span>7/24 Telegram &amp; Instagram AI Destek Asistanı erişimi</span>
+                    <span>
+                      {isEnglishRoute
+                        ? '24/7 AI Assistance & Community Support access'
+                        : '7/24 Telegram & Instagram AI Destek Asistanı erişimi'}
+                    </span>
                   </div>
                 </div>
 
@@ -164,7 +203,7 @@ export function LeadMagnetModal() {
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="ornek@alanadi.com"
+                      placeholder={isEnglishRoute ? 'you@domain.com' : 'ornek@alanadi.com'}
                       required
                       className="w-full rounded-xl border border-slate-700/80 bg-slate-900/90 px-4 py-2.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all"
                     />
@@ -190,11 +229,13 @@ export function LeadMagnetModal() {
                     {loading ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Gönderiliyor...</span>
+                        <span>{isEnglishRoute ? 'Sending...' : 'Gönderiliyor...'}</span>
                       </>
                     ) : (
                       <>
-                        <span>Rehberi ve Şablonları Gönder</span>
+                        <span>
+                          {isEnglishRoute ? 'Send Guide & Templates' : 'Rehberi ve Şablonları Gönder'}
+                        </span>
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}
@@ -203,7 +244,9 @@ export function LeadMagnetModal() {
 
                 {/* Footer note */}
                 <p className="text-[10px] text-center text-slate-500">
-                  Spam göndermeyiz. İstediğin zaman tek tıkla abonelikten çıkabilirsin.
+                  {isEnglishRoute
+                    ? 'No spam. Unsubscribe at any time with one click.'
+                    : 'Spam göndermeyiz. İstediğin zaman tek tıkla abonelikten çıkabilirsin.'}
                 </p>
               </div>
             )}

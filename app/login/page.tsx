@@ -136,80 +136,87 @@ export default function LoginPage() {
           </button>
         </div>
 
-        {/* Divider */}
-        <div className="relative mb-6">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-slate-800"></div>
-          </div>
-          <div className="relative flex justify-center text-[10px] uppercase tracking-wider">
-            <span className="bg-[#090d16] px-2 text-slate-500">veya e-posta ile</span>
-          </div>
-        </div>
-
-        {/* Email Form */}
-        <form onSubmit={handleEmailAuth} className="space-y-3">
-          {isSignUp && (
-            <div>
-              <label htmlFor="name" className="sr-only">
-                İsim / Kullanıcı Adı
-              </label>
-              <input
-                id="name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="İsim veya Kullanıcı Adı"
-                className="block w-full rounded-xl border border-slate-800 bg-[#0e111a] py-2.5 px-3 text-xs text-slate-200 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-colors"
-              />
-            </div>
-          )}
-
-          <div>
-            <label htmlFor="email" className="sr-only">
-              E-posta
-            </label>
-            <div className="relative">
-              <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                <Mail className="h-3.5 w-3.5 text-slate-500" />
+        {/* Email Form (Dev / Demo only when passwordless login is enabled) */}
+        {(process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_ALLOW_DEMO_CREDENTIALS === "true") ? (
+          <>
+            <div className="relative mb-6">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-slate-800"></div>
               </div>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="ornek@email.com"
-                required
-                className="block w-full rounded-xl border border-slate-800 bg-[#0e111a] py-2.5 pl-9 pr-3 text-xs text-slate-200 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-colors"
-              />
-            </div>
-          </div>
-
-          {/* Cloudflare Turnstile CAPTCHA Widget */}
-          <TurnstileWidget
-            onSuccess={(token) => setTurnstileToken(token)}
-            onExpire={() => setTurnstileToken("")}
-            onError={() => setTurnstileToken("")}
-          />
-
-          {errorMsg && (
-            <p className="text-xs text-red-400 text-center">{errorMsg}</p>
-          )}
-
-          <button
-            type="submit"
-            disabled={loadingEmail}
-            className="group relative flex w-full justify-center rounded-xl bg-gradient-to-r from-indigo-500 via-purple-600 to-cyan-500 hover:brightness-110 px-4 py-2.5 text-xs font-bold text-white transition-all shadow-[0_0_15px_rgba(99,102,241,0.25)] disabled:opacity-50 active:scale-[0.99]"
-          >
-            {loadingEmail ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <div className="flex items-center gap-1.5">
-                <span>{isSignUp ? "Hesap Oluştur ve Başla" : "E-posta ile Giriş Yap"}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+              <div className="relative flex justify-center text-[10px] uppercase tracking-wider">
+                <span className="bg-[#090d16] px-2 text-slate-500">veya geliştirici girişi</span>
               </div>
-            )}
-          </button>
-        </form>
+            </div>
+
+            <form onSubmit={handleEmailAuth} className="space-y-3">
+              {isSignUp && (
+                <div>
+                  <label htmlFor="name" className="sr-only">
+                    İsim / Kullanıcı Adı
+                  </label>
+                  <input
+                    id="name"
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="İsim veya Kullanıcı Adı"
+                    className="block w-full rounded-xl border border-slate-800 bg-[#0e111a] py-2.5 px-3 text-xs text-slate-200 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-colors"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="email" className="sr-only">
+                  E-posta
+                </label>
+                <div className="relative">
+                  <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                    <Mail className="h-3.5 w-3.5 text-slate-500" />
+                  </div>
+                  <input
+                    id="email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="ornek@email.com"
+                    required
+                    className="block w-full rounded-xl border border-slate-800 bg-[#0e111a] py-2.5 pl-9 pr-3 text-xs text-slate-200 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-colors"
+                  />
+                </div>
+              </div>
+
+              {/* Cloudflare Turnstile CAPTCHA Widget */}
+              <TurnstileWidget
+                onSuccess={(token) => setTurnstileToken(token)}
+                onExpire={() => setTurnstileToken("")}
+                onError={() => setTurnstileToken("")}
+              />
+
+              {errorMsg && (
+                <p className="text-xs text-red-400 text-center">{errorMsg}</p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loadingEmail}
+                className="group relative flex w-full justify-center rounded-xl bg-gradient-to-r from-indigo-500 via-purple-600 to-cyan-500 hover:brightness-110 px-4 py-2.5 text-xs font-bold text-white transition-all shadow-[0_0_15px_rgba(99,102,241,0.25)] disabled:opacity-50 active:scale-[0.99]"
+              >
+                {loadingEmail ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    <span>{isSignUp ? "Hesap Oluştur ve Başla" : "E-posta ile Giriş Yap"}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </div>
+                )}
+              </button>
+            </form>
+          </>
+        ) : (
+          <div className="rounded-xl border border-slate-800/80 bg-[#0b0f19] p-3 text-center text-[11px] text-slate-400">
+            Hesap güvenliği için girişler doğrulanmış <strong className="text-slate-200">Google</strong> veya <strong className="text-slate-200">GitHub</strong> OAuth ile yapılmaktadır.
+          </div>
+        )}
 
         {/* Security badge footer */}
         <div className="mt-6 flex items-center justify-center gap-1.5 text-[11px] text-slate-500">

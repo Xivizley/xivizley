@@ -1,5 +1,10 @@
 import type { NextConfig } from 'next';
 
+// Webpack'in geliştirme çalışma zamanı (react-refresh) eval kullanır; katı CSP bunu engelleyip
+// tuvali "Tuval yükleniyor..." ekranında bırakıyordu. 'unsafe-eval' yalnızca dev'de eklenir.
+const isDev = process.env.NODE_ENV !== 'production';
+const scriptSrc = `script-src 'self' 'unsafe-inline' https: https://challenges.cloudflare.com${isDev ? " 'unsafe-eval'" : ''};`;
+
 const nextConfig: NextConfig = {
   compress: true,
   poweredByHeader: false,
@@ -13,7 +18,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: 'Content-Security-Policy',
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' https: https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https:; img-src 'self' blob: data: https:; font-src 'self' data: https:; connect-src 'self' https: https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; frame-ancestors 'self';",
+            value: `default-src 'self'; ${scriptSrc} style-src 'self' 'unsafe-inline' https:; img-src 'self' blob: data: https:; font-src 'self' data: https:; connect-src 'self' https: https://pushdata.sendpulse.com:4434 https://*.sendpulse.com:* https://*.webpushs.com:* https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; frame-ancestors 'self';`,
           },
           {
             key: 'X-Content-Type-Options',

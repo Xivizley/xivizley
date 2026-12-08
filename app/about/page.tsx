@@ -4,11 +4,12 @@ import React from 'react';
 import Link from 'next/link';
 import { Navbar } from '@/components/shared/Navbar';
 import { ArrowRight, Sparkles, Code2, Heart, Shield, Cpu, Terminal, Boxes } from 'lucide-react';
-import { useI18nStore, useTranslation } from '@/lib/i18n/store';
+import { useCurrentLang, useTranslation } from '@/lib/i18n/store';
+import { PLATFORM_STATS } from '@/lib/constants/stats';
 
 export default function AboutPage() {
-  const { t } = useTranslation();
-  const { lang } = useI18nStore();
+  const lang = useCurrentLang();
+  const { t } = useTranslation(lang);
   const isTr = lang === 'tr';
 
   return (
@@ -65,11 +66,11 @@ export default function AboutPage() {
         {/* Stats Row */}
         <div className="mb-16 grid grid-cols-2 md:grid-cols-4 gap-4 p-6 rounded-3xl border border-slate-800 bg-[#0e111a]">
           <div className="p-3 text-center">
-            <p className="text-3xl font-black text-indigo-400">150</p>
+            <p className="text-3xl font-black text-indigo-400">{PLATFORM_STATS.totalModules}</p>
             <p className="text-xs text-slate-400 mt-1">{isTr ? 'Docker Modülü' : 'Docker Modules'}</p>
           </div>
           <div className="p-3 text-center">
-            <p className="text-3xl font-black text-purple-400">31</p>
+            <p className="text-3xl font-black text-purple-400">{PLATFORM_STATS.totalTemplates}</p>
             <p className="text-xs text-slate-400 mt-1">{isTr ? 'Hazır Şablon' : 'Stack Templates'}</p>
           </div>
           <div className="p-3 text-center">

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { MODULE_CATALOG } from '@/lib/data/modules';
+import { PLATFORM_STATS } from '@/lib/constants/stats';
 import { STACK_TEMPLATES } from '@/lib/data/templates';
 
 export const dynamic = 'force-dynamic';
@@ -11,8 +12,8 @@ export async function GET() {
       author: 'Alperen',
       platform: 'XIVIZLEY Industrial Engine',
       generatedAt: new Date().toISOString(),
-      moduleCount: MODULE_CATALOG.length,
-      templateCount: STACK_TEMPLATES.length,
+      moduleCount: PLATFORM_STATS.totalModules,
+      templateCount: PLATFORM_STATS.totalTemplates,
       modules: MODULE_CATALOG,
       templates: STACK_TEMPLATES,
     },

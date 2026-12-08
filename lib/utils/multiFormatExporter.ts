@@ -1,6 +1,7 @@
 import type { Node } from 'reactflow';
 import type { ModuleNodeData } from '@/lib/types';
 import { MODULE_CATALOG } from '@/lib/data/modules';
+import { exportSecretValue } from '@/lib/generators/secrets';
 
 /**
  * Generates individual 'docker run' commands for each node in the canvas.
@@ -39,15 +40,22 @@ export function exportToDockerRunCLI(nodes: Node<ModuleNodeData>[]): string {
 
     // Env
     const envMap: Record<string, string> = {};
+    const flaggedSecrets = new Set<string>();
     if (def?.environment) {
       def.environment.forEach((e) => {
         envMap[e.key] = e.defaultValue;
+        if (e.secret) flaggedSecrets.add(e.key);
       });
     }
-    Object.assign(envMap, node.data.customEnv || {}, node.data.envOverrides || {});
+    const envOverrides = node.data.envOverrides || {};
+    const customEnv = node.data.customEnv || {};
+    Object.assign(envMap, customEnv, envOverrides);
 
     Object.entries(envMap).forEach(([k, v]) => {
-      out += ` \\\n  -e ${k}="${v}"`;
+      const explicit = envOverrides[k] !== undefined || customEnv[k] !== undefined;
+      // Zayıf katalog varsayılanı komuta gömülmez: rastgele güçlü sır üretilir.
+      const value = exportSecretValue(k, v, flaggedSecrets.has(k), explicit);
+      out += ` \\\n  -e ${k}="${value}"`;
     });
 
     // Volumes
@@ -97,19 +105,25 @@ export function exportToKubernetesYAML(nodes: Node<ModuleNodeData>[]): string {
 
     // ── 1. Environment: Separate Secret vs ConfigMap ──
     const envMap: Record<string, string> = {};
+    const flaggedSecrets = new Set<string>();
     if (def?.environment) {
       def.environment.forEach((e) => {
         envMap[e.key] = e.defaultValue;
+        if (e.secret) flaggedSecrets.add(e.key);
       });
     }
-    Object.assign(envMap, node.data.customEnv || {}, node.data.envOverrides || {});
+    const envOverrides = node.data.envOverrides || {};
+    const customEnv = node.data.customEnv || {};
+    Object.assign(envMap, customEnv, envOverrides);
 
     const secretVars: Record<string, string> = {};
     const configVars: Record<string, string> = {};
 
     Object.entries(envMap).forEach(([k, v]) => {
       if (SENSITIVE_KEY_REGEX.test(k)) {
-        secretVars[k] = v;
+        const explicit = envOverrides[k] !== undefined || customEnv[k] !== undefined;
+        // Manifest'e zayıf varsayılan parola yazılmaz: rastgele güçlü sır üretilir.
+        secretVars[k] = exportSecretValue(k, v, flaggedSecrets.has(k), explicit);
       } else {
         configVars[k] = v;
       }

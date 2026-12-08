@@ -1987,7 +1987,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
       { internal: 3000, default: 3005, label: 'Web UI', protocol: 'tcp' },
     ],
     environment: [
-      { key: 'DATABASE_URL', defaultValue: 'postgresql://umami:umami_pass@postgres:5432/umami', description: 'PostgreSQL Bağlantı Adresi', required: true, secret: true },
+      { key: 'DATABASE_URL', defaultValue: 'postgresql://umami:CHANGE_ME_DB_PASSWORD@postgres:5432/umami', description: 'PostgreSQL Bağlantı Adresi', required: true, secret: true },
       { key: 'DATABASE_TYPE', defaultValue: 'postgresql', description: 'Veritabanı Türü (postgresql)', required: false },
       { key: 'APP_SECRET', defaultValue: 'change-me-to-a-random-secret', description: 'Uygulama Güvenlik Anahtarı', required: true, secret: true },
     ],
@@ -3340,7 +3340,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     environment: [
       { key: 'APP_URL', defaultValue: 'http://YOUR_SERVER_IP:3008', description: 'Genel URL', required: false },
       { key: 'APP_SECRET', defaultValue: 'change_me_long_secret', description: 'Uygulama gizli anahtarı', required: true, secret: true },
-      { key: 'DATABASE_URL', defaultValue: 'postgresql://docmost:strong_password@postgres:5432/docmost', description: 'PostgreSQL bağlantı dizesi', required: true },
+      { key: 'DATABASE_URL', defaultValue: 'postgresql://docmost:CHANGE_ME_DB_PASSWORD@postgres:5432/docmost', description: 'PostgreSQL bağlantı dizesi', required: true, secret: true },
     ],
     volumes: [
       { hostPath: './docmost/data', containerPath: '/app/data/storage', label: 'Docmost Storage' },

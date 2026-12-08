@@ -7,7 +7,17 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "sync:counts": "tsx scripts/sync-catalog-counts.mts",
+    "check:counts": "tsx scripts/sync-catalog-counts.mts --check",
+    "test:sendpulse": "node --import tsx --test tests/sendpulse-api.test.ts tests/email-sender.test.ts tests/welcome-email.test.ts tests/unsubscribe.test.ts tests/bimi.test.ts",
+    "verify:sendpulse": "node --env-file-if-exists=.env.local --import tsx scripts/sendpulse-check.mts",
+    "verify:bimi": "node --import tsx scripts/bimi-check.mts",
+    "prebuild": "tsx scripts/sync-catalog-counts.mts",
+    "hooks:install": "git config core.hooksPath .githooks && chmod +x .githooks/*",
+    "prepare": "git config core.hooksPath .githooks || true",
+    "scan:secrets": "gitleaks git . --config .gitleaks.toml --redact --no-banner",
+    "report:aff": "node scripts/affiliate-report.mjs"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",

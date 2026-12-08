@@ -3,10 +3,12 @@
 import React from 'react';
 import { SPONSORS } from '@/lib/config/sponsors';
 import { ExternalLink, ShieldCheck, Zap, Rocket, Sparkles } from 'lucide-react';
-import { useI18nStore } from '@/lib/i18n/store';
+import { useCurrentLang } from '@/lib/i18n/store';
+import { isCommercialAdsDisabled } from '@/lib/utils/adPolicy';
 
 export function SponsorSection() {
-  const { lang } = useI18nStore();
+  if (isCommercialAdsDisabled()) return null;
+  const lang = useCurrentLang();
   const isTr = lang === 'tr';
   const odeaweb = SPONSORS.odeaweb;
   const hostingComTr = SPONSORS.hostingComTr;
@@ -74,7 +76,7 @@ export function SponsorSection() {
                 OWEB TR Cloud
               </span>
               <a
-                href={odeaweb.url}
+                href={odeaweb.affiliateUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={isTr ? "OWEB TR Cloud İncele (yeni sekmede açılır)" : "Explore OWEB TR Cloud (opens in new tab)"}
@@ -129,7 +131,7 @@ export function SponsorSection() {
             <div className="flex items-center justify-between pt-4 border-t border-slate-800/80">
               <span className="text-[11px] font-medium text-violet-300">{isTr ? 'VDS Ultra Bulut' : 'VDS Ultra Cloud'}</span>
               <a
-                href={hostingComTr.url}
+                href={hostingComTr.affiliateUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={isTr ? "Hosting.com.tr VDS İncele (yeni sekmede açılır)" : "Explore Hosting.com.tr VDS (opens in new tab)"}
@@ -204,7 +206,8 @@ export function SponsorSection() {
 }
 
 export function SponsorNavbarBadge() {
-  const { lang } = useI18nStore();
+  if (isCommercialAdsDisabled()) return null;
+  const lang = useCurrentLang();
   const isTr = lang === 'tr';
   const odeaweb = SPONSORS.odeaweb;
   const hosting = SPONSORS.hostingComTr;
@@ -213,7 +216,7 @@ export function SponsorNavbarBadge() {
     <div className="hidden xl:flex items-center gap-2">
       {odeaweb && odeaweb.enabled && (
         <a
-          href={odeaweb.url}
+          href={odeaweb.affiliateUrl}
           target="_blank"
           rel="noopener noreferrer"
           title={isTr ? "Altyapı Sponsorumuz: OWEB (TR Cloud & 10 Gbit/s)" : "Infrastructure Sponsor: OWEB (TR Cloud & 10 Gbps)"}
@@ -225,7 +228,7 @@ export function SponsorNavbarBadge() {
       )}
       {hosting && hosting.enabled && (
         <a
-          href={hosting.url}
+          href={hosting.affiliateUrl}
           target="_blank"
           rel="noopener noreferrer"
           title={isTr ? "Çözüm Ortağımız: Hosting.com.tr" : "Solution Partner: Hosting.com.tr"}

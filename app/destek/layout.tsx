@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { buildAlternates } from '@/lib/metadata';
 
 export const metadata: Metadata = {
   title: 'Destek & İletişim — XIVIZLEY Homelab & VDS',
@@ -8,6 +9,7 @@ export const metadata: Metadata = {
     description: 'XIVIZLEY teknik destek ve yardım masası.',
     images: ['/og.png'],
   },
+  alternates: buildAlternates('/destek'),
 };
 
 export default function DestekLayout({ children }: { children: React.ReactNode }) {

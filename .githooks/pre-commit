@@ -1,0 +1,27 @@
+#!/bin/sh
+# ============================================================
+# XIVIZLEY — pre-commit sır taraması (gitleaks)
+# ============================================================
+# Kurulum:  npm run hooks:install     (git config core.hooksPath .githooks)
+# Kaldırma: git config --unset core.hooksPath
+#
+# Yalnızca sahnelenen (staged) değişiklikleri tarar → commit başına ~1 sn.
+set -e
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "[pre-commit] gitleaks bulunamadı — sır taraması atlandı."
+  echo "[pre-commit] Kurmak için: brew install gitleaks  (https://github.com/gitleaks/gitleaks)"
+  exit 0
+fi
+
+if gitleaks git --staged --config .gitleaks.toml --redact --no-banner; then
+  exit 0
+fi
+
+echo ""
+echo "[pre-commit] ✖ Sahnelenen değişikliklerde sır/parola deseni bulundu."
+echo "[pre-commit]   1) Gerçek sır ise: değeri ortam değişkenine taşıyın ve anahtarı DÖNDÜRÜN (rotate)."
+echo "[pre-commit]   2) Bilinçli test verisi ise: TEST_FIXTURE_ öneki kullanın veya"
+echo "[pre-commit]      .gitleaks.toml içindeki allowlist'e dar bir desen ekleyin."
+echo "[pre-commit]   3) Bilinçli atlama: git commit --no-verify (gerekçesini commit mesajına yazın)."
+exit 1

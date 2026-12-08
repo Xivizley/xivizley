@@ -785,6 +785,13 @@ export function OutputPanel({ isOpen, onToggle, onOpenDeploy }: OutputPanelProps
   const resolveReport = useArchitectStore((s) => s.resolveReport);
   const clearResolveReport = useArchitectStore((s) => s.clearResolveReport);
   const roundTripResult = useMemo(() => validateRoundTrip(nodes, edges), [nodes, edges]);
+  const nodeLabelOf = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const n of nodes) {
+      map.set(n.id, (n.data as { label?: string }).label || (n.data as { moduleId?: string }).moduleId || n.id.slice(0, 8));
+    }
+    return (id: string) => map.get(id) ?? id.slice(0, 8);
+  }, [nodes]);
   const selectedNodeId = useArchitectStore((s) => s.selectedNodeId);
   const [activeTab, setActiveTab] = useState<Tab>(
     selectedNodeId ? 'configure' : 'compose',
@@ -801,6 +808,9 @@ export function OutputPanel({ isOpen, onToggle, onOpenDeploy }: OutputPanelProps
     setPrevSelectedNodeId(selectedNodeId);
     if (selectedNodeId) {
       setActiveTab('configure');
+    } else {
+      // Tuvalde boşluğa tıklandı: seçim kalkınca yapılandırma sekmesi boş kalmasın.
+      setActiveTab('compose');
     }
   }
 
@@ -952,10 +962,10 @@ export function OutputPanel({ isOpen, onToggle, onOpenDeploy }: OutputPanelProps
                   </div>
                 </div>
                 {conflictCount > 0 && (
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 rounded-[2px] border border-red-500/40 bg-red-950/30 px-3 py-2 text-xs font-mono text-red-400">
-                    <span className="flex items-center gap-1.5">
-                      <span>⚠️</span>
-                      <span>{conflictCount} {t('architect.inspector.conflictWarning')}</span>
+                  <div className="flex flex-col items-stretch gap-2 rounded-[2px] border border-red-500/40 bg-red-950/30 px-3 py-2 text-xs font-mono text-red-400">
+                    <span className="flex min-w-0 flex-1 items-start gap-1.5 leading-snug">
+                      <span className="shrink-0">⚠️</span>
+                      <span className="min-w-0">{conflictCount} {t('architect.inspector.conflictWarning')}</span>
                     </span>
                     <button
                       type="button"
@@ -971,8 +981,8 @@ export function OutputPanel({ isOpen, onToggle, onOpenDeploy }: OutputPanelProps
                 )}
                 {resolveReport && (
                   <div className="rounded-[2px] border border-emerald-500/40 bg-emerald-950/25 p-3 text-xs font-mono text-emerald-300 space-y-1.5 shadow-sm">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 font-semibold">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 items-start gap-1.5 font-semibold leading-snug">
                         <span className="text-emerald-400">✓</span>
                         <span>
                           {isTr
@@ -1001,7 +1011,7 @@ export function OutputPanel({ isOpen, onToggle, onOpenDeploy }: OutputPanelProps
                       <div className="text-[11px] text-[#C4B5FD] flex items-center gap-1 flex-wrap pt-0.5">
                         <span className="text-[#A19BAF]">{isTr ? 'Başlatma sırası (Kahn):' : 'Startup sequence (Kahn):'}</span>
                         <span className="font-semibold text-[#F5F3FF] bg-[#1E1235] px-1.5 py-0.5 rounded-[2px] border border-[#2B1A42]">
-                          {resolveReport.evaluationOrder.join(' → ')}
+                          {resolveReport.evaluationOrder.map(nodeLabelOf).join(' → ')}
                         </span>
                       </div>
                     )}
@@ -1011,7 +1021,7 @@ export function OutputPanel({ isOpen, onToggle, onOpenDeploy }: OutputPanelProps
                         <span className="shrink-0 text-red-400">⚠</span>
                         <div>
                           <strong>{isTr ? 'Döngüsel Bağımlılık Algılandı:' : 'Cyclic Dependency Detected:'}</strong>{' '}
-                          <span>{resolveReport.cycleNodeIds.join(', ')}</span>
+                          <span>{resolveReport.cycleNodeIds.map(nodeLabelOf).join(', ')}</span>
                           <span className="block text-[10px] text-red-200/80 mt-0.5">
                             {isTr
                               ? 'Çizgede döngü olduğu için kararlı sıra uygulandı; servislerin birbirine döngüsel bağımlı olması başlatma kilitlenmesine yol açabilir.'
@@ -1031,7 +1041,7 @@ export function OutputPanel({ isOpen, onToggle, onOpenDeploy }: OutputPanelProps
 
                 {/* Recommended Cloud VDS Sponsor Card (OWEB & Hosting.com.tr) */}
                 {!isCommercialAdsDisabled() && (
-                  <div className="rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-3.5 shadow-xl">
+                  <div data-aff-placement="architect-compose" className="rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-3.5 shadow-xl">
                     <div className="flex items-center justify-between pb-2 border-b border-[#2B1A42]">
                       <div className="flex items-center gap-2">
                         <span className="flex h-2 w-2 rounded-full bg-[#8B5CF6] animate-pulse" />

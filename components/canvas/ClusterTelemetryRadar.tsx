@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useArchitectStore } from '@/store/useArchitectStore';
+import { isCommercialAdsDisabled } from '@/lib/utils/adPolicy';
 import { useI18nStore } from '@/lib/i18n/store';
 
 interface DatacenterNode {
@@ -324,21 +325,23 @@ export function ClusterTelemetryRadar({ onOpenDeploy, className }: ClusterTeleme
                         </div>
 
                         {/* Direct Affiliate Sponsor Button */}
-                        <a
-                          href={node.affiliateUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-3 py-2 text-xs font-bold text-white shadow-md shadow-emerald-500/10 active:scale-95 transition-all shrink-0"
-                        >
-                          <span>
-                            {isTr
-                              ? 'Sunucuları İncele'
-                              : isPt
-                              ? 'Ver Servidores'
-                              : 'Explore Servers'}
-                          </span>
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
+                        {!isCommercialAdsDisabled() && (
+                          <a
+                            href={node.affiliateUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-3 py-2 text-xs font-bold text-white shadow-md shadow-emerald-500/10 active:scale-95 transition-all shrink-0"
+                          >
+                            <span>
+                              {isTr
+                                ? 'Sunucuları İncele'
+                                : isPt
+                                ? 'Ver Servidores'
+                                : 'Explore Servers'}
+                            </span>
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
                       </div>
                     </div>
 

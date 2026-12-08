@@ -31,6 +31,8 @@ export default function SuiteOpenBetaPage() {
   const [copiedCmd, setCopiedCmd] = useState(false);
   const [copiedInspect, setCopiedInspect] = useState(false);
   const [copiedGit, setCopiedGit] = useState(false);
+  const [copiedUpdate, setCopiedUpdate] = useState(false);
+  const [copiedBackup, setCopiedBackup] = useState(false);
 
   const suiteLabel = PLATFORM_STATS.suiteLabel;
   const suiteStage = PLATFORM_STATS.suiteStage;
@@ -38,6 +40,8 @@ export default function SuiteOpenBetaPage() {
   const installCmd = PLATFORM_STATS.suiteInstallCmd;
   const inspectCmd = 'curl -fsSL https://xivizley.com.tr/suite/install -o install.sh && less install.sh && sudo bash install.sh';
   const gitCloneCmd = 'git clone https://github.com/Xivizley/xivizley-suite.git && cd xivizley-suite && ./install.sh';
+  const updateCmd = PLATFORM_STATS.suiteInstallCmd;
+  const backupCmd = 'bash /opt/xivizley-suite/scripts/backup-daily.sh';
 
   const copyCommand = (text: string, setter: (v: boolean) => void) => {
     navigator.clipboard.writeText(text);
@@ -49,7 +53,7 @@ export default function SuiteOpenBetaPage() {
     {
       id: 'drive',
       title: 'XIVIZLEY Files (Drive)',
-      badge: `${PLATFORM_STATS.suiteVersion} Beta`,
+      badge: `${PLATFORM_STATS.suiteVersion}`,
       icon: Cloud,
       color: 'text-sky-400',
       border: 'border-sky-500/25',
@@ -91,8 +95,8 @@ export default function SuiteOpenBetaPage() {
       border: 'border-cyan-500/25',
       bg: 'bg-cyan-950/20',
       desc: isTr
-        ? 'HTTP, TCP ve Ping servis izleyicisi. Milisaniye bazlı gecikme grafikleri, 30-kalp atışı geçmişi ve kesinti anında Telegram uyarısı.'
-        : 'HTTP, TCP, and ICMP Ping monitor with millisecond latency charts, 30-heartbeat history bars, and instant Telegram outage alerts.',
+        ? 'HTTP, TCP ve Ping servis izleyicisi. Milisaniye bazlı gecikme grafikleri, 30-kalp atışı geçmişi ve kesinti anında panel içi uyarı.'
+        : 'HTTP, TCP, and ICMP Ping monitor with millisecond latency charts, 30-heartbeat history bars, and in-panel outage alerts.',
     },
     {
       id: 'shield',
@@ -137,14 +141,14 @@ export default function SuiteOpenBetaPage() {
               <>
                 Kendi Sunucunuzda, Kendi Domaininizde{' '}
                 <span className="bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-400 bg-clip-text text-transparent">
-                  XIVIZLEY Suite {suiteLabel}
+                  XIVIZLEY Space {suiteLabel}
                 </span>
               </>
             ) : (
               <>
                 Self-Host{' '}
                 <span className="bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-400 bg-clip-text text-transparent">
-                  XIVIZLEY Suite {suiteLabel}
+                  XIVIZLEY Space {suiteLabel}
                 </span>{' '}
                 on Your Own Server & Domain
               </>
@@ -157,12 +161,12 @@ export default function SuiteOpenBetaPage() {
               : '6 unified homelab applications built with the Nextcloud Hub design language in a single Docker stack. Your files, passwords, and game servers run 100% on your own server, your own domain, and your own data.'}
           </p>
 
-          <div className="mt-5 inline-flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200 text-left">
-            <ShieldCheck className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="mt-5 inline-flex items-start gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-200 text-left">
+            <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
               {isTr
-                ? 'Erken erişim (beta) sürümü. Üretim ortamında kullanmadan önce lütfen yedek alın; geri bildiriminiz sürümü şekillendirir.'
-                : 'Early-access (beta) release. Back up before production use; your feedback shapes the release.'}
+                ? 'Kararlı sürüm (v1.0) — üretim ortamları için hazır. İlk kurulumdan önce yine de yedek almanızı öneririz.'
+                : 'Stable release (v1.0) — production-ready. We still recommend a backup before first install.'}
             </span>
           </div>
         </div>
@@ -266,6 +270,71 @@ export default function SuiteOpenBetaPage() {
           </div>
         </div>
 
+        {/* ─── Update & Maintenance ─── */}
+        <div className="rounded-2xl border border-white/10 bg-[#0C1017] p-6 sm:p-8 mb-14">
+          <div className="flex items-center gap-2 text-cyan-400 text-xs font-bold uppercase tracking-wider mb-3">
+            <Activity className="h-4 w-4" />
+            <span>{isTr ? 'Güncelleme & Bakım' : 'Update & Maintenance'}</span>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mb-5">
+            {isTr
+              ? 'Ayrı bir "update" komutu yoktur. Kurulum komutunu sunucunuzda tekrar çalıştırmak en güncel main sürümünü çeker; .env anahtarlarınız ve Docker volume verileriniz korunur.'
+              : 'There is no separate "update" command. Re-running the install command on your server pulls the latest main release; your .env keys and Docker volume data are preserved.'}
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+            <div className="flex gap-3">
+              <span className="font-mono text-xs text-cyan-400 font-bold shrink-0">01</span>
+              <div>
+                <p className="text-xs font-bold text-white mb-1">{isTr ? 'Önce yedek alın' : 'Back up first'}</p>
+                <p className="text-[11px] text-slate-400">{isTr ? 'Felaket kurtarma scriptiyle veritabanı ve volume’ları arşivleyin.' : 'Archive databases and volumes with the disaster-recovery script.'}</p>
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <span className="font-mono text-xs text-cyan-400 font-bold shrink-0">02</span>
+              <div>
+                <p className="text-xs font-bold text-white mb-1">{isTr ? 'Kurulumu tekrar çalıştırın' : 'Re-run the installer'}</p>
+                <p className="text-[11px] text-slate-400">{isTr ? 'En yeni main kodu çekilir, konteynerler yeni sürümle yeniden derlenir.' : 'Pull the latest main code and rebuild containers on the new release.'}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Backup command */}
+          <div className="relative flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-[#06080f]/80 px-4 py-2.5 font-mono text-xs text-slate-300 mb-3">
+            <div className="overflow-x-auto whitespace-nowrap">
+              <span className="text-emerald-400 select-none"># {isTr ? 'Yedek:' : 'Backup:'} </span>
+              <span className="text-emerald-200">{backupCmd}</span>
+            </div>
+            <button
+              onClick={() => copyCommand(backupCmd, setCopiedBackup)}
+              className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20 transition-all shrink-0 cursor-pointer"
+            >
+              {copiedBackup ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+              <span>{copiedBackup ? (isTr ? 'Kopyalandı' : 'Copied') : (isTr ? 'Kopyala' : 'Copy')}</span>
+            </button>
+          </div>
+
+          {/* Update command */}
+          <div className="relative flex items-center justify-between gap-3 rounded-xl border border-cyan-500/20 bg-[#06080f] px-4 py-2.5 font-mono text-xs text-cyan-300">
+            <div className="overflow-x-auto whitespace-nowrap">
+              <span className="text-cyan-400 select-none">$ </span>
+              {updateCmd}
+            </div>
+            <button
+              onClick={() => copyCommand(updateCmd, setCopiedUpdate)}
+              className="inline-flex items-center gap-1 rounded-md bg-cyan-500/10 border border-cyan-500/30 px-2.5 py-1 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/20 transition-all shrink-0 cursor-pointer"
+            >
+              {copiedUpdate ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+              <span>{copiedUpdate ? (isTr ? 'Kopyalandı' : 'Copied') : (isTr ? 'Kopyala' : 'Copy')}</span>
+            </button>
+          </div>
+
+          <div className="flex items-start gap-2 mt-4 text-[11px] text-amber-200/90">
+            <ShieldCheck className="h-3.5 w-3.5 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{isTr ? 'Not: /opt/xivizley-suite içinde yerel değişiklik varsa git pull çakışabilir; yerleşik geri alma (rollback) yoktur.' : 'Note: local changes under /opt/xivizley-suite can cause git pull conflicts; there is no built-in rollback.'}</span>
+          </div>
+        </div>
+
         {/* ─── 6 Integrated Modules Grid ─── */}
         <div className="mb-14">
           <div className="flex items-center justify-between mb-6">
@@ -301,7 +370,7 @@ export default function SuiteOpenBetaPage() {
           </div>
         </div>
 
-        {/* ─── Release Notes Box (Public Beta) ─── */}
+        {/* ─── Release Notes Box (v1.0 Stable) ─── */}
         <div className="rounded-2xl border border-white/10 bg-[#0C1017] p-6 sm:p-8">
           <div className="flex items-center gap-2 text-amber-300 text-xs font-bold uppercase tracking-wider mb-3">
             <CheckCircle2 className="h-4 w-4" />
@@ -309,9 +378,9 @@ export default function SuiteOpenBetaPage() {
           </div>
           <ul className="space-y-2 text-xs sm:text-sm text-slate-300">
             <li>• <strong>Canlı Ağ ve Konteyner Topolojisi:</strong> WAN, Caddy WAF ve Docker köprü ağındaki tüm canlı servislerin durum ve gecikme haritası.</li>
-            <li>• <strong>Domain-Bağımsız Mimari & SSL Radarı:</strong> Çerezler, dosya paylaşım linkleri (<code>/s/:token</code>) ve oyun sunucusu IP adresleri kurulum yaptığınız domaini/IP&apos;yi otomatik algılar; Let&apos;s Encrypt süre takibi sağlar.</li>
+            <li>• <strong>Domain-Bağımsız Mimari:</strong> Çerezler, dosya paylaşım linkleri (<code>/s/:token</code>) ve oyun sunucusu IP adresleri kurulum yaptığınız domaini/IP&apos;yi otomatik algılar.</li>
             <li>• <strong>Minecraft 1.0 – 26.3 & FiveM Desteği:</strong> Canlı konsol, eklenti yöneticisi, tek tıkla yedekleme ve sıfırlama (Reset).</li>
-            <li>• <strong>Telegram & Discord Akıllı Sentinel:</strong> Sunucu CPU, RAM, disk ve konteyner arızalarında anlık akıllı uyarı ve anti-spam filtresi.</li>
+            <li>• <strong>Sunucu Sağlığı Telemetrisi:</strong> Sunucu CPU, RAM ve disk kullanımı ile konteyner arızalarını tek panelden izleyin.</li>
             <li>• <strong>Rol Bazlı Güvenlik & Demo Kilidi:</strong> Canlı demo modunda salt-okunur koruma; yönetici oturumunda tam yetkili bağımsız self-host deneyimi.</li>
           </ul>
         </div>

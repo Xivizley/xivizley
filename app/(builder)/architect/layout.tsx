@@ -1,25 +1,24 @@
 import { Metadata } from 'next';
+import { PLATFORM_STATS } from '@/lib/constants/stats';
+import { buildAlternates } from '@/lib/metadata';
+
+const DESCRIPTION = `XIVIZLEY Architech ile ${PLATFORM_STATS.totalModules} Docker servisini görsel tuvalde bağlayın, canlı port çakışması tespit edin, DIN EN 61082-1 paftası üretin ve tek tıkla VDS sunucunuza kurun.`;
 
 export const metadata: Metadata = {
-  title: 'Görsel Tuval & Self-Host Mimar',
-  description:
-    'Sürükle-bırak ile Self-Host ve Docker servislerini bağlayın, canlı port çakışması tespit edin ve VDS sunucunuza 1-tıkla deploy edin.',
+  title: 'XIVIZLEY Architech — Görsel Docker Mimarlık Tuvali',
+  description: DESCRIPTION,
   openGraph: {
-    title: 'Görsel Tuval & Self-Host Mimar | XIVIZLEY',
-    description:
-      'Sürükle-bırak ile Self-Host ve Docker servislerini bağlayın, canlı port çakışması tespit edin ve VDS sunucunuza 1-tıkla deploy edin.',
+    title: 'XIVIZLEY Architech — Görsel Docker Mimarlık Tuvali | XIVIZLEY',
+    description: DESCRIPTION,
     url: 'https://xivizley.com.tr/architect',
     siteName: 'XIVIZLEY',
     type: 'website',
   },
   twitter: {
-    title: 'Görsel Tuval & Self-Host Mimar | XIVIZLEY',
-    description:
-      'Sürükle-bırak ile Self-Host ve Docker servislerini bağlayın, canlı port çakışması tespit edin ve 1-tıkla kurun.',
+    title: 'XIVIZLEY Architech — Görsel Docker Mimarlık Tuvali | XIVIZLEY',
+    description: DESCRIPTION,
   },
-  alternates: {
-    canonical: 'https://xivizley.com.tr/architect',
-  },
+  alternates: buildAlternates('/architect'),
 };
 
 export default function ArchitectLayout({ children }: { children: React.ReactNode }) {

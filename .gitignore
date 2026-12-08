@@ -40,4 +40,18 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# XIVIZLEY memory — plaintext stays LOCAL only, encrypted backup is versioned
+/XIVIZLEY_HAFIZA.md
+!/XIVIZLEY_HAFIZA.md.enc
+/README_MEMORY.md
 reddit-media/
+
+campaign_assets/
+
+# Agent internal memory & skills (STRICTLY LOCAL ONLY)
+# `.agent/` (tekil) eski yol; `.agents/` (çoğul) gerçek skills dizini — ikisi de
+# yalnızca yerelde kalır (index'ten çıkarıldı, çalışma kopyasında durur).
+.agent/
+.agents/
+reports/

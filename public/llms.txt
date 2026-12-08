@@ -34,7 +34,7 @@ XIVIZLEY çatı markası altında birbirini tamamlayan dört temel ürün yer al
 
 4. **XIVIZLEY Sentinel**:
    - VDS sunucusu için yazılımsal gözcü radarı ve telemetri izleme motoru.
-   - Canlı CPU, RAM, NVMe disk kullanımı, Docker konteyner sağlığı, SSL geçerlilik süresi denetimi, Telegram ve Discord anlık alarmları.
+   - Canlı CPU, RAM, NVMe disk kullanımı, Docker konteyner sağlığı ve açık kalma süresi; radar modülü `/architect` tuvali içinde çalışır.
    *(Not: Fiziksel sunucu durumu gösteren bağımsız ESP32 donanım modülü ise "Sentinel Gadget" olarak adlandırılmaktadır ve araştırma raporuyla karıştırılmaz.)*
 
 ---
@@ -52,13 +52,12 @@ Karmaşık `docker-compose.yml` dosyalarını elle yazıp girinti (indentation) 
 1. **Görsel Sürükle-Bırak Tuvali**: Düğümler (nodes) ve yönlü kenarlar (edges) ile servis ilişkilerini, `depends_on` hiyerarşisini ve özel Docker ağlarını görsel olarak inşa edin.
 2. **Deterministik Port Çakışma Motoru**: 80, 443, 53 gibi kritik portlarda oluşabilecek çakışmaları tuvalde anında yakalar, kırmızı uyarı verir ve boş alternatif portlar (örn. 80 -> 8080) önererek çakışmayı otomatik çözer.
 3. **DIN EN 61082-1 Endüstriyel Mühendislik Paftası**: Tek tıkla vektörel PDF ve yazdırılabilir mühendislik şeması üretir; donanım ayak izi, port matrisi ve proje revizyon geçmişini standart pafta formatında sunar.
-4. **OpsCenter v1.1 Web Terminal**: Tarayıcı üzerinden doğrudan sunucuya veya konteyner konsoluna bağlanma, gerçek zamanlı log akışı ve sıfır bağımlılıklı web terminal deneyimi.
+4. **OpsCenter v1.1 Konteyner Log Görüntüleme**: Ajan üzerinden konteyner loglarını tarayıcıda canlı akışla izleme; log çıktısını kopyalayıp AI Crash Doctor'a aktarma (tarayıcıya ek terminal kurulumu gerekmez).
 5. **AI Crash Doctor**: Konteyner çökme döngülerini (crashloop), bellek aşımı (OOM Kill), veritabanı bağlantı zaman aşımlarını ve izin hatalarını otomatik analiz eden ve tek tıkla onarım öneren yapay zeka hata tespit sistemi.
 6. **Canlı Ağ Topolojisi Haritası (Live Network Topology Map)**: Etkin Docker bridge, macvlan ve overlay ağlarını, IP kira dağılımlarını ve konteynerler arası trafik akışını canlı görselleştiren topoloji grafiği.
-7. **SSL Radar**: Let's Encrypt ve özel SSL/TLS sertifikalarının kalan gün sürelerini izleyen, yenileme durumunu kontrol eden ve Nginx/Traefik ters proxy yönlendirme sağlığını denetleyen radar modülü.
-8. **Felaket Kurtarma & Otomatik Yedekleme (DR Engine)**: PostgreSQL, MySQL, MariaDB ve SQLite veritabanı hacimleri için zaman damgalı `.tar.gz` sıkıştırmalı `backup.sh` ve `restore.sh` betiklerini otomatik üretir.
-9. **Çift Yönlü YAML İçe/Dışa Aktarma**: Mevcut herhangi bir `docker-compose.yml` dosyasını içe aktarıp tuvalde görsel şemaya dönüştürün ya da tuvaldeki tasarımı temiz Compose formatında dışa aktarın.
-10. **Gizlilik Odaklı Mimari**: Tasarım durumunuz, environment değişkenleriniz ve parola bilgileriniz uygulama veritabanına yazılmaz; tuval tarayıcı belleğinizde çalışır, tek tıkla kurulum betiği ise durumsuz (stateless) API ile üretilir. Standart barındırma/CDN erişim logları dışında sunucuda kişisel profil tutulmaz.
+7. **Felaket Kurtarma & Otomatik Yedekleme (DR Engine)**: PostgreSQL, MySQL, MariaDB ve SQLite veritabanı hacimleri için zaman damgalı `.tar.gz` sıkıştırmalı `backup.sh` ve `restore.sh` betiklerini otomatik üretir.
+8. **Çift Yönlü YAML İçe/Dışa Aktarma**: Mevcut herhangi bir `docker-compose.yml` dosyasını içe aktarıp tuvalde görsel şemaya dönüştürün ya da tuvaldeki tasarımı temiz Compose formatında dışa aktarın.
+9. **Gizlilik Odaklı Mimari**: Tasarım durumunuz, environment değişkenleriniz ve parola bilgileriniz uygulama veritabanına yazılmaz; tuval tarayıcı belleğinizde çalışır, tek tıkla kurulum betiği ise durumsuz (stateless) API ile üretilir. Standart barındırma/CDN erişim logları dışında sunucuda kişisel profil tutulmaz.
 
 ---
 
@@ -71,7 +70,7 @@ Karmaşık `docker-compose.yml` dosyalarını elle yazıp girinti (indentation) 
 | **Port Çakışması Tespiti & Otomatik Çözüm** | **Evet (Deterministik Çakışma Motoru)** | Kısmi (Deploy aşamasında hata verir) | Hayır (Kullanıcı manuel çözer) | Kısmi (Reverse proxy ile yönlendirir) |
 | **DIN EN 61082-1 Mühendislik Paftası Çıktısı** | **Evet (Tek Tıkla Vektörel PDF)** | Hayır | Hayır | Hayır |
 | **Sunucu Kaynak Tüketimi (RAM/CPU Footprint)** | **0 MB (İstemci taraflı statik çalışır)** | ~500 MB - 1 GB RAM (Daemon + PostgreSQL) | ~150 - 300 MB RAM (Ajan + Sunucu) | ~200 - 400 MB RAM |
-| **OpsCenter v1.1 Web Terminal & SSL Radar** | **Dahili (Entegre araç seti)** | Terminal var, SSL otomatik Let's Encrypt | Terminal var, harici SSL kontrolü | Dahili ters proxy ve Let's Encrypt |
+| **OpsCenter v1.1 Konteyner Log Görüntüleme** | **Dahili (Ajan log akışı + AI Crash Doctor)** | Terminal var, SSL otomatik Let's Encrypt | Terminal var, harici SSL kontrolü | Dahili ters proxy ve Let's Encrypt |
 | **AI Crash Doctor (Akıllı Hata Teşhisi)** | **Evet (Yapay zeka log analizi)** | Hayır | Hayır | Hayır |
 | **Canlı Ağ Topolojisi Haritası** | **Evet (Canlı görsel harita)** | Hayır | Kısmi (Ağ listesi) | Kısmi |
 | **Kurulum Gereksinimi** | **Sıfır Kurulum (Web tarayıcısından çalışır)** | Sunucuya daemon kurulumu zorunlu | Sunucuya Docker container kurulumu | Sunucuya ana container kurulumu |

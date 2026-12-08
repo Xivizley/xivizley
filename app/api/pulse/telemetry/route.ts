@@ -22,7 +22,7 @@ const FALLBACK_TELEMETRY = {
     {
       id: 'mon-minecraft',
       name: '🎮 Minecraft PaperMC (Sunucu B)',
-      target: 'play.xivizley.com.tr:25565',
+      target: process.env.PULSE_MINECRAFT_TARGET || 'play.xivizley.com.tr:25565',
       type: 'tcp',
       status: 'up',
       latencyMs: 18,
@@ -40,7 +40,7 @@ const FALLBACK_TELEMETRY = {
     {
       id: 'mon-sunucu-a',
       name: '⚡ Sunucu A (Odeaweb Test VDS)',
-      target: 'vds-a.xivizley.com.tr:80',
+      target: process.env.PULSE_VDS_A_TARGET || 'vds-a.xivizley.com.tr:80',
       type: 'tcp',
       status: 'up',
       latencyMs: 14,

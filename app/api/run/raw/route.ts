@@ -114,7 +114,7 @@ export async function GET(request: NextRequest) {
 
     if (!dataParam) {
       return new NextResponse(
-        `#!/usr/bin/env bash\necho "❌ Hata: Veri parametresi eksik."\nexit 1\n`,
+        `#!/usr/bin/env bash\necho "❌ Hata: Veri parametresi eksik."\necho "ℹ️  İpucu: Tuvalinizde (https://xivizley.com.tr/architect) servis ekleyip 'Dağıtıma Hazırla' komutunu kopyalayın."\necho "💡 Doğrudan Kurulum: VDS üzerinde modül kurmak için: npx xivizley install <servis> (Örn: npx xivizley install vaultwarden)"\nexit 1\n`,
         {
           status: 400,
           headers: { 'Content-Type': 'text/plain; charset=utf-8' },

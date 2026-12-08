@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Görsel olarak Homelab ve Docker mimarisi tasarlayın, port çakışmalarını önleyin ve tek tıkla kurun.",
     start_url: "/",
     display: "standalone",
-    background_color: "#08090e",
-    theme_color: "#6366f1",
+    background_color: "#090514",
+    theme_color: "#8B5CF6",
     icons: [
       {
         src: "/icon-192.png",

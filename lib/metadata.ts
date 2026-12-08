@@ -5,6 +5,35 @@
 
 import type { Metadata, Viewport } from 'next';
 import { PLATFORM_STATS } from '@/lib/constants/stats';
+import { SITE_HREFLANG, SITE_NAME, SITE_URL, absoluteUrl } from '@/lib/constants/site';
+
+/**
+ * Canonical + hreflang builder.
+ *
+ * Passing only `path` yields a self-canonical tag, which is what a Turkish-only
+ * page needs. Passing `pair` (only for routes that really have an English
+ * counterpart, see TRANSLATED_PAIRS) adds the hreflang cluster.
+ *
+ * Never put `alternates` on a *layout* that wraps many routes: Next.js inherits
+ * layout metadata into children, so every child would claim the parent URL as
+ * its canonical (that bug made /about and /suite look like homepage duplicates).
+ */
+export function buildAlternates(
+  path: string,
+  pair?: { tr: string; en: string }
+): NonNullable<Metadata['alternates']> {
+  const canonical = absoluteUrl(path);
+  if (!pair) return { canonical };
+
+  return {
+    canonical,
+    languages: {
+      [SITE_HREFLANG.tr]: absoluteUrl(pair.tr),
+      [SITE_HREFLANG.en]: absoluteUrl(pair.en),
+      [SITE_HREFLANG.xDefault]: absoluteUrl(pair.en),
+    },
+  };
+}
 
 export const siteViewport: Viewport = {
   width: 'device-width',
@@ -14,20 +43,30 @@ export const siteViewport: Viewport = {
 };
 
 export const siteMetadata: Metadata = {
-  metadataBase: new URL('https://xivizley.com.tr'),
+  metadataBase: new URL(SITE_URL),
+  // NOTE: `alternates` is deliberately NOT set here. Layout metadata is
+  // inherited by every child route, so a root canonical made /about, /suite,
+  // /destek... declare the homepage as canonical. Each route now sets its own
+  // canonical via buildAlternates() (home page included, app/page.tsx).
   title: {
-    template: '%s | XIVIZLEY',
+    template: `%s | ${SITE_NAME}`,
     default: 'XIVIZLEY — Görsel Self-Host & Docker Mimari Tasarımı',
   },
   description: PLATFORM_STATS.taglineTr,
   keywords: [
+    // XIVIZLEY Ecosystem Pillars
+    'xivizley',
+    'xivizley architech',
+    'xivizley space',
+    'xivizley engine',
+    'xivizley sentinel',
     // Global & English High-Intent Search
     'docker compose generator',
     'visual docker compose builder',
     'docker compose gui',
     'homelab architecture builder',
     'docker port conflict resolver',
-    'din 40719 architecture spec',
+    'din en 61082-1 architecture spec',
     'visual homelab designer',
     'supabase self hosted docker compose',
     'pterodactyl docker compose',
@@ -90,7 +129,7 @@ export const siteMetadata: Metadata = {
     'docker compose auto layout',
     'open source self-hosting manager',
   ],
-  authors: [{ name: 'Alperen | XIVIZLEY', url: 'https://xivizley.com.tr' }],
+  authors: [{ name: 'Alperen | XIVIZLEY', url: absoluteUrl('/') }],
   creator: 'Alperen (XIVIZLEY)',
   publisher: 'XIVIZLEY Cloud & Self-Host Platform',
   category: 'technology',
@@ -108,19 +147,19 @@ export const siteMetadata: Metadata = {
   openGraph: {
     title: 'XIVIZLEY — Görsel Self-Host & Docker Mimari Tasarımı',
     description: PLATFORM_STATS.taglineTr,
-    url: 'https://xivizley.com.tr',
-    siteName: 'XIVIZLEY',
+    url: absoluteUrl('/'),
+    siteName: SITE_NAME,
     locale: 'tr_TR',
     type: 'website',
     images: [
       {
-        url: 'https://xivizley.com.tr/api/og',
+        url: absoluteUrl('/api/og'),
         width: 1200,
         height: 630,
         alt: 'XIVIZLEY — Görsel Self-Host & Docker Mimari Tasarımı',
       },
       {
-        url: 'https://xivizley.com.tr/og.png',
+        url: absoluteUrl('/og.png'),
         width: 1200,
         height: 630,
         alt: 'XIVIZLEY — Görsel Self-Host Mimarı',
@@ -132,7 +171,7 @@ export const siteMetadata: Metadata = {
     title: 'XIVIZLEY — Görsel Self-Host & Docker Mimari Tasarımı',
     description: PLATFORM_STATS.taglineTr,
     creator: '@xivizley',
-    images: ['https://xivizley.com.tr/api/og'],
+    images: [absoluteUrl('/api/og')],
   },
   icons: {
     icon: [

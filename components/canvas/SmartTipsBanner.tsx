@@ -34,10 +34,10 @@ export function SmartTipsBanner() {
           targetModuleId: 'postgresql',
           targetName: 'PostgreSQL',
           message: isTr
-            ? 'PostgreSQL eklemek Nextcloud dosya işleme performansını 5 kat hızlandırır.'
+            ? 'PostgreSQL eklemek Nextcloud dosya meta verilerini ve kullanıcı hesaplarını ilişkisel veritabanında tutar; çok kullanıcılı kurulumlarda SQLite\'a göre daha kararlı çalışır.'
             : isPt
-            ? 'Adicionar PostgreSQL acelera o processamento de arquivos do Nextcloud em até 5x.'
-            : 'Adding PostgreSQL speeds up Nextcloud file processing performance by 5x.',
+            ? 'Adicionar PostgreSQL mantém metadados e contas de utilizador do Nextcloud numa base relacional — mais estável do que SQLite com vários utilizadores.'
+            : 'Adding PostgreSQL keeps Nextcloud file metadata and user accounts in a relational database — more stable than SQLite under multi-user load.',
         };
       }
       if (!activeModuleIds.has('redis') && !dismissed.includes('nc-redis')) {

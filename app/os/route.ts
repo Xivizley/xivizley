@@ -12,7 +12,7 @@ export async function GET() {
 #  ██╔╝ ██╗██║ ╚████╔╝ ██║███████╗███████╗███████╗   ██║   
 #  ╚═╝  ╚═╝╚═╝  ╚═══╝  ╚═╝╚══════╝╚══════╝╚══════╝   ╚═╝   
 #
-#  🐧 XIVIZLEY OS v3.0 — The Ultimate Homelab, Docker & Cloud OS Suite
+#  🐧 XIVIZLEY Installer v3.2 — Homelab, Docker & Cloud bootstrap (Agent dahil)
 #  🌐 Resmi Web Sitesi: https://xivizley.com.tr
 #  🎨 Görsel Mimar:     https://xivizley.com.tr/architect
 #  👑 Kurucu & Mimar:   Alperen
@@ -39,7 +39,7 @@ echo "   ██╔██╗ ██║╚██╗ ██╔╝██║ ██�
 echo "  ██╔╝ ██╗██║ ╚████╔╝ ██║███████╗███████╗███████╗   ██║   "
 echo "  ╚═╝  ╚═╝╚═╝  ╚═══╝  ╚═╝╚══════╝╚══════╝╚══════╝   ╚═╝   "
 echo -e "\${NC}"
-echo -e "\${BOLD}🚀 XIVIZLEY OS \${GREEN}v3.2 (Flagship Edition)\${NC}\${BOLD} Kurulumu Başlatılıyor...\${NC}"
+echo -e "\${BOLD}🚀 XIVIZLEY Installer \${GREEN}v3.2 (Flagship Edition)\${NC}\${BOLD} Kurulumu Başlatılıyor...\${NC}"
 echo -e "\${DIM}🌐 Resmi Web Sitesi: https://xivizley.com.tr\${NC}\\n"
 
 # 1. Root Yetkisi Kontrolü
@@ -104,7 +104,7 @@ systemctl enable --now cockpit.socket >/dev/null 2>&1 || true
 systemctl restart cockpit.socket >/dev/null 2>&1 || true
 ufw allow 9090/tcp >/dev/null 2>&1 || true
 
-# 7. XIVIZLEY OS CLI Master Engine (/usr/local/bin/xivizley)
+# 7. XIVIZLEY Installer CLI Master Engine (/usr/local/bin/xivizley)
 echo -e "\${YELLOW}⏳ [6/6] XIVIZLEY CLI v3.0 Komuta Merkezi kuruluyor...\${NC}"
 cat << 'CLISCRIPT' > /usr/local/bin/xivizley
 #!/usr/bin/env bash
@@ -128,7 +128,7 @@ show_header() {
     echo "  ██╔╝ ██╗██║ ╚████╔╝ ██║███████╗███████╗███████╗   ██║   "
     echo "  ╚═╝  ╚═╝╚═╝  ╚═══╝  ╚═╝╚══════╝╚══════╝╚══════╝   ╚═╝   "
     echo -e "\${NC}"
-    echo -e "\${BOLD}🚀 XIVIZLEY OS v3.2 Flagship CLI\${NC} — \${GREEN}https://xivizley.com.tr\${NC}\n"
+    echo -e "\${BOLD}🚀 XIVIZLEY Installer v3.2 CLI\${NC} — \${GREEN}https://xivizley.com.tr\${NC}\n"
 }
 
 case "$1" in
@@ -166,7 +166,7 @@ case "$1" in
 
     market|store)
         show_header
-        echo -e "\${PURPLE}🛒 XIVIZLEY OS 1-TIKLA UYGULAMA MAĞAZASI (38+ Şablon Desteği):\${NC}\n"
+        echo -e "\${PURPLE}🛒 XIVIZLEY Installer 1-TIKLA UYGULAMA MAĞAZASI (38+ Şablon Desteği):\${NC}\n"
         echo -e "  \${CYAN}1.\${NC}  \${BOLD}suite\${NC}           ➔ XIVIZLEY Suite (Nextcloud Hub, Pass, Drive, Pulse, Game)"
         echo -e "  \${CYAN}2.\${NC}  \${BOLD}nextcloud\${NC}       ➔ Özel Kişisel Bulut (Google Drive Alternatifi)"
         echo -e "  \${CYAN}3.\${NC}  \${BOLD}vaultwarden\${NC}     ➔ Şifre Yöneticisi (Bitwarden Server)"
@@ -332,7 +332,7 @@ chmod +x /usr/local/bin/xivizley
 # Kurulum Sonu Başarı Özeti
 echo ""
 echo -e "\${GREEN}╔═════════════════════════════════════════════════════════════════════════════════╗\${NC}"
-echo -e "\${GREEN}║             🎉 XIVIZLEY OS v3.2 BAŞARIYLA KURULDU VE AKTİF EDİLDİ!             ║\${NC}"
+echo -e "\${GREEN}║          🎉 XIVIZLEY Installer v3.2 BAŞARIYLA KURULDU VE AKTİF EDİLDİ!           ║\${NC}"
 echo -e "\${GREEN}╚═════════════════════════════════════════════════════════════════════════════════╝\${NC}"
 echo ""
 echo -e "\${BOLD}📍 ERİŞİM BAĞLANTILARI:\${NC}"

@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendMail } from '@/lib/email';
 import rateLimit from '@/lib/rateLimit';
+import { escapeHtml, getClientIp, sanitizeHttpUrl } from '@/lib/security/http';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,19 +17,6 @@ const limiter = rateLimit({
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_PAYLOAD_BYTES = 256 * 1024; // 256 KB
-
-function getClientIp(req: NextRequest): string {
-  // If behind Cloudflare, cf-connecting-ip is set by the Cloudflare edge and cannot be spoofed by the client
-  const cfIp = req.headers.get('cf-connecting-ip')?.trim();
-  if (cfIp) return cfIp;
-
-  // If not Cloudflare, read x-real-ip from direct reverse proxy
-  const realIp = req.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp;
-
-  // Safe fallback (do not trust arbitrary spoofed x-forwarded-for headers)
-  return '127.0.0.1';
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -118,92 +106,93 @@ export async function POST(req: NextRequest) {
       .replace(/>/g, '&gt;');
 
     const safeDeployScript = typeof deployScript === 'string' ? deployScript.slice(0, 50000) : '';
-    const safeCanvasUrl = typeof canvasUrl === 'string' && canvasUrl.length < 2000 && !/[\r\n]/.test(canvasUrl) ? canvasUrl : '';
+    const safeCanvasUrl = escapeHtml(sanitizeHttpUrl(canvasUrl, 2000));
 
     const safeModules = Array.isArray(moduleNames)
       ? moduleNames
           .slice(0, 50)
           .filter((m) => typeof m === 'string' && !/[\r\n]/.test(m))
-          .map((m) => m.slice(0, 50).replace(/[<>&"']/g, ''))
+          .map((m) => escapeHtml(m.slice(0, 50)))
       : [];
 
     const servicesList = safeModules.length > 0
-      ? safeModules.map((m: string) => '<span style="display:inline-block; background:#1e293b; border:1px solid #334155; color:#38bdf8; padding:3px 10px; border-radius:12px; font-size:12px; margin:3px 4px 3px 0; font-weight:600;">📦 ' + m + '</span>').join('')
-      : '<span style="color:#94a3b8; font-style:italic;">Özel Servisler</span>';
+      ? safeModules.map((m: string) => '<span style="display:inline-block; background:#f3f4f6; border:1px solid #d1d5db; color:#1f2937; padding:2px 8px; border-radius:4px; font-size:12px; margin:0 4px 4px 0;">' + m + '</span>').join('')
+      : '<span style="color:#6b7280; font-style:italic;">Özel Servisler</span>';
 
     const html = `
     <!DOCTYPE html>
-    <html>
+    <html lang="tr">
     <head>
       <meta charset="utf-8">
-      <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #08090e; color: #f1f5f9; margin: 0; padding: 24px; }
-        .container { max-width: 620px; margin: 0 auto; background: #0c111d; border: 1px solid #1e293b; border-radius: 16px; overflow: hidden; }
-        .header { background: linear-gradient(135deg, #0284c7, #06b6d4); padding: 32px 28px; text-align: center; }
-        .title { color: #ffffff; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
-        .sub { color: rgba(255,255,255,0.9); margin: 6px 0 0 0; font-size: 13px; }
-        .content { padding: 28px; font-size: 14px; line-height: 1.6; color: #cbd5e1; }
-        .section-title { font-size: 13px; font-weight: 700; text-transform: uppercase; color: #94a3b8; letter-spacing: 0.5px; margin: 20px 0 8px 0; }
-        .code-block { background: #04060a; border: 1px solid #1e293b; border-radius: 12px; padding: 16px; font-family: monospace; font-size: 11px; color: #38bdf8; overflow-x: auto; line-height: 1.5; white-space: pre-wrap; word-break: break-all; }
-        .btn-primary { display: inline-block; background: linear-gradient(135deg, #0284c7, #06b6d4); color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: 700; font-size: 13px; margin: 12px 0; }
-        .btn-outline { display: inline-block; background: #1e293b; border: 1px solid #38bdf8; color: #38bdf8; text-decoration: none; padding: 10px 20px; border-radius: 8px; font-weight: 600; font-size: 12px; }
-        .footer { border-top: 1px solid #1e293b; padding: 20px 28px; font-size: 11px; color: #64748b; text-align: center; }
-      </style>
+      <meta name="viewport" content="width=device-width, initial-scale=1">
     </head>
-    <body>
-      <div class="container">
-        <div class="header">
-          <h1 class="title">XIVIZLEY — Docker Stack Mimarisi 🚀</h1>
-          <p class="sub">Tasarladığınız Homelab konfigürasyonu ve kurulum rehberiniz</p>
-        </div>
-        <div class="content">
-          <p>Merhaba,</p>
-          <p><strong>XIVIZLEY</strong> üzerinde oluşturduğunuz görsel Docker Compose mimarinizi daha sonra kolayca kullanabilmeniz için e-postanıza kaydettik.</p>
-          
-          <div class="section-title">Mimarinizdeki Servisler:</div>
-          <div style="margin-bottom: 16px;">
-            ${servicesList}
-          </div>
+    <body style="margin:0;padding:24px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1f2937;font-size:15px;line-height:1.6;">
+      <div style="max-width:600px;margin:0 auto;">
+        <p style="margin:0 0 20px 0;font-size:13px;color:#6b7280;">XIVIZLEY · xivizley.com.tr</p>
 
-          ${safeDeployScript ? `
-          <div class="section-title">⚡ Kurulum &amp; Dağıtım Scripti (deploy.sh):</div>
-          <p style="font-size:12px; color:#94a3b8; margin-top:2px;">Sunucunuzda <code>chmod +x deploy.sh &amp;&amp; ./deploy.sh</code> ile pre-flight ve port çakışma denetimini otomatik yapabilirsiniz:</p>
-          <div class="code-block" style="color: #34d399; font-size: 11px;">
-${safeDeployScript.slice(0, 4000).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}
-          </div>
-          ` : ''}
+        <h1 style="margin:0 0 6px 0;font-size:19px;font-weight:600;color:#111827;line-height:1.35;">Docker Compose mimariniz hazır</h1>
+        <p style="margin:0 0 16px 0;font-size:13px;color:#6b7280;">Tasarladığınız homelab konfigürasyonu ve kurulum rehberi</p>
 
-          <div class="section-title">📄 docker-compose.yml İçeriği:</div>
-          <div class="code-block">
-${escapedYaml}
-          </div>
+        <p style="margin:0 0 12px 0;">Merhaba,</p>
+        <p style="margin:0 0 16px 0;"><strong>XIVIZLEY</strong> üzerinde oluşturduğunuz görsel Docker Compose mimarisini daha sonra kolayca kullanabilmeniz için bu adrese gönderdik.</p>
 
-          <div style="text-align: center; margin: 28px 0 16px 0;">
-            ${safeCanvasUrl ? `
-            <a href="${safeCanvasUrl}" class="btn-primary" style="margin-right: 8px;">Tuvali Yeniden Aç ➔</a>
-            ` : ''}
-            <a href="https://t.me/xivizley_destek_bot" class="btn-outline">7/24 Telegram Asistanına Sor 🤖</a>
-          </div>
+        <p style="margin:16px 0 6px 0;font-size:13px;font-weight:600;color:#111827;">Mimarideki servisler</p>
+        <p style="margin:0 0 16px 0;">${servicesList}</p>
 
-          <p style="font-size:12px; color:#94a3b8; text-align:center;">
-            Herhangi bir port çakışması veya Docker sorusunda Telegram botumuz (@xivizley_destek_bot) 7/24 ücretsiz yardıma hazır.
-          </p>
-        </div>
-        <div class="footer">
-          Bu e-posta <a href="https://xivizley.com.tr" style="color: #38bdf8;">xivizley.com.tr</a> üzerinde mimarinizi e-postaya gönder seçeneğini kullandığınız için gönderilmiştir.<br>
-          © ${new Date().getFullYear()} XIVIZLEY · Alperen
-        </div>
+        ${safeDeployScript ? `
+        <p style="margin:16px 0 6px 0;font-size:13px;font-weight:600;color:#111827;">Kurulum scripti (deploy.sh)</p>
+        <p style="margin:0 0 6px 0;font-size:13px;color:#4b5563;">Sunucunuzda <code style="background:#f3f4f6;padding:1px 4px;border-radius:3px;font-size:12px;">chmod +x deploy.sh &amp;&amp; ./deploy.sh</code> ile pre-flight ve port çakışma denetimini otomatik yapabilirsiniz.</p>
+        <pre style="margin:0 0 16px 0;padding:12px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.5;color:#111827;overflow-x:auto;">${safeDeployScript.slice(0, 4000).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+        ` : ''}
+
+        <p style="margin:16px 0 6px 0;font-size:13px;font-weight:600;color:#111827;">docker-compose.yml</p>
+        <pre style="margin:0 0 16px 0;padding:12px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.5;color:#111827;overflow-x:auto;">${escapedYaml}</pre>
+
+        <p style="margin:0 0 12px 0;">
+          ${safeCanvasUrl ? `Tuvali yeniden açmak için: <a href="${safeCanvasUrl}" style="color:#0b5ed7;">${safeCanvasUrl}</a><br>` : ''}
+          Kurulum veya port çakışması sorusunda Telegram asistanı: <a href="https://t.me/xivizley_destek_bot" style="color:#0b5ed7;">@xivizley_destek_bot</a>
+        </p>
+
+        <p style="margin:0 0 12px 0;">Bu e-postayı yanıtlayarak doğrudan bana yazabilirsiniz.</p>
+
+        <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0 14px 0;">
+        <p style="margin:0;font-size:12px;line-height:1.5;color:#6b7280;">
+          Bu e-posta, <a href="https://xivizley.com.tr" style="color:#0b5ed7;">xivizley.com.tr</a> üzerinde mimarinizi e-postaya gönder seçeneğini kullandığınız için gönderildi.<br>
+          © ${new Date().getFullYear()} XIVIZLEY
+        </p>
       </div>
     </body>
     </html>
     `;
 
-    const countLabel = safeModules.length > 0 ? ` (${safeModules.length} Servis)` : '';
-    const result = await sendMail({
-      to: safeEmail,
-      subject: `[XIVIZLEY] Docker Compose Mimariniz Hazır! 🚀${countLabel}`,
-      html,
-    });
+    const countLabel = safeModules.length > 0 ? ` (${safeModules.length} servis)` : '';
+    const subject = `Docker Compose mimariniz hazır${countLabel} — XIVIZLEY`;
+
+    // Düz metin eşi: HTML-only gövdeler spam skorunu yükseltir (bkz. doküman 4.9).
+    const text = [
+      'XIVIZLEY — Docker Compose mimariniz hazır',
+      '',
+      'Merhaba,',
+      '',
+      'XIVIZLEY üzerinde oluşturduğunuz görsel Docker Compose mimarisini daha sonra kolayca kullanabilmeniz için bu adrese gönderdik.',
+      '',
+      safeModules.length > 0 ? `Mimarideki servisler: ${safeModules.join(', ')}` : 'Servisler: Özel Servisler',
+      '',
+      'docker-compose.yml:',
+      '',
+      cleanYaml,
+      ...(safeDeployScript ? ['', 'deploy.sh:', '', safeDeployScript.slice(0, 4000)] : []),
+      ...(safeCanvasUrl ? ['', `Tuvali yeniden aç: ${safeCanvasUrl}`] : []),
+      '',
+      'Kurulum veya port çakışması sorusunda Telegram asistanı: https://t.me/xivizley_destek_bot',
+      'Bu e-postayı yanıtlayarak doğrudan bana yazabilirsiniz.',
+      '',
+      '---',
+      `Bu e-posta, xivizley.com.tr üzerinde mimarinizi e-postaya gönder seçeneğini kullandığınız için gönderildi.`,
+      `© ${new Date().getFullYear()} XIVIZLEY`,
+    ].join('\n');
+
+    const result = await sendMail({ to: safeEmail, subject, html, text });
 
     if (!result.success) {
       return NextResponse.json(
@@ -212,16 +201,23 @@ ${escapedYaml}
       );
     }
 
-    // Direct SendPulse API Integration if configured
-    import('@/lib/sendpulse').then(({ addSubscriberToSendPulse, createCrmDeal }) => {
-      addSubscriberToSendPulse(safeEmail).catch((e) => console.error('[SendPulse Book Error]:', e));
-      const count = safeModules.length;
-      createCrmDeal(`Mimari Talebi: ${safeEmail} (${count} Servis)`).catch((e) => console.error('[SendPulse CRM Deal Error]:', e));
-    });
+    // CRM kaydı: yanıttan ÖNCE beklenir (fire-and-forget Vercel'de kayboluyordu).
+    const { addSubscriberToSendPulse, createCrmDeal } = await import('@/lib/sendpulse');
+    const [subscriber, deal] = await Promise.all([
+      addSubscriberToSendPulse(safeEmail),
+      createCrmDeal(`Mimari Talebi: ${safeEmail} (${safeModules.length} Servis)`),
+    ]);
+    if (!subscriber.success) {
+      console.error('[SendPulse Book Error]:', subscriber.error ?? 'bilinmeyen hata');
+    }
+    if (!deal.success) {
+      console.error('[SendPulse CRM Deal Error]:', deal.error ?? 'bilinmeyen hata');
+    }
 
     return NextResponse.json({
       success: true,
-      message: 'docker-compose.yml ve kurulum rehberiniz e-posta adresinize gönderildi! Gelen kutunuzu kontrol edin.',
+      subscriber: subscriber.success ? 'saved' : 'failed',
+      message: 'docker-compose.yml ve kurulum rehberiniz e-posta adresinize gönderildi. Gelen kutunuzu kontrol edin.',
     });
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : 'Sunucu hatası';

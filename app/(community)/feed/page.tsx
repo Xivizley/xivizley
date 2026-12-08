@@ -10,6 +10,7 @@ import { db } from '@/lib/db';
 import { Navbar } from '@/components/shared/Navbar';
 import type { ArchitectureDTO } from '@/lib/types';
 import { FeedClient } from './FeedClient';
+import { buildAlternates } from '@/lib/metadata';
 
 export const metadata: Metadata = {
   title: 'Topluluk & Homelab Şablonları',
@@ -19,6 +20,7 @@ export const metadata: Metadata = {
     description: 'Popüler Docker mimarileri, 4K medya sunucuları, oyun sunucuları ve gizlilik şablonları.',
     images: ['/og.png'],
   },
+  alternates: buildAlternates('/feed'),
 };
 
 // ISR: revalidate every 60 seconds

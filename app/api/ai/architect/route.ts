@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { MODULE_CATALOG } from '@/lib/data/modules';
 import { verifyTurnstileToken } from '@/lib/turnstile';
+import { getClientIp } from '@/lib/security/http';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,12 +35,12 @@ export async function POST(request: NextRequest) {
   try {
     const { prompt, turnstileToken } = await request.json();
 
-    if (!prompt || typeof prompt !== 'string' || prompt.trim() === '') {
-      return NextResponse.json({ error: 'Prompt gereklidir' }, { status: 400 });
+    if (!prompt || typeof prompt !== 'string' || prompt.trim() === '' || prompt.length > 2000) {
+      return NextResponse.json({ error: 'Prompt geçerli uzunlukta (1-2000 karakter) olmalıdır' }, { status: 400 });
     }
 
     // 🛡️ Rate Limiting: IP-based (5 valid requests/hour)
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown-ip';
+    const ip = getClientIp(request);
     const rateLimitKey = `ai_arch_${ip}`;
     const { allowed } = checkRateLimit(rateLimitKey, 5, 3600000);
 
@@ -102,6 +103,7 @@ Düğümleri X: 100, 400, 700, 1000 ve Y: 100, 300 aralıklarıyla düzenli yerl
                 temperature: 0.3,
               },
             }),
+            signal: AbortSignal.timeout(15000),
           }
         );
 

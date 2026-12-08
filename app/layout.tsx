@@ -6,6 +6,8 @@
 import './globals.css';
 import { Newsreader, JetBrains_Mono } from 'next/font/google';
 import { Providers } from '@/components/shared/Providers';
+import { AffiliateTracker } from '@/components/shared/AffiliateTracker';
+import { TrafficTracker } from '@/components/shared/TrafficTracker';
 import { siteMetadata, siteViewport } from '@/lib/metadata';
 import { PLATFORM_STATS } from '@/lib/constants/stats';
 
@@ -77,6 +79,8 @@ const jsonLd = {
       license: 'https://opensource.org/licenses/MIT',
       sameAs: [
         'https://github.com/Xivizley/xivizley',
+        'https://github.com/Xivizley/xivizley-cli',
+        'https://github.com/Xivizley/xivizley-suite',
         'https://forum.xivizley.com.tr',
         'https://x.com/xivizley',
       ],
@@ -120,15 +124,32 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        {/* SendPulse Web Push Notification Engine */}
-        <script
-          charSet="UTF-8"
-          src="//web.webpushs.com/js/push/f86b3cd41d9992b162f73e37fdd9ec9d_1.js"
-          async
-        />
+        {/* SendPulse Web Push Notification Engine (Disabled in local/academic mode) */}
+        {process.env.NEXT_PUBLIC_DISABLE_ADS !== 'true' && (
+          <script
+            charSet="UTF-8"
+            src="//web.webpushs.com/js/push/f86b3cd41d9992b162f73e37fdd9ec9d_1.js"
+            async
+          />
+        )}
       </head>
       <body className={`${serifFont.variable} ${monoFont.variable} font-mono antialiased bg-[#090514] text-[#F5F3FF] min-h-screen flex flex-col selection:bg-[#8B5CF6]/30 selection:text-[#F5F3FF]`}>
+        <noscript>
+          <div className="p-8 text-center bg-[#120A21] text-[#F5F3FF] border-b border-[#2B1A42]">
+            <h1 className="text-xl font-bold text-[#C084FC] mb-2">XIVIZLEY — Görsel Docker & Homelab Mimarlık Tuvali</h1>
+            <p className="text-sm text-[#A19BAF] mb-4">
+              Bu uygulama interaktif sürükle-bırak mimarlık tuvali, port çakışması radarı ve canlı simülatör için JavaScript gerektirir.
+            </p>
+            <div className="flex justify-center gap-4 text-xs font-mono">
+              <a href="/templates" className="text-[#C084FC] underline">38 Hazır Üretim Şablonu</a>
+              <a href="/guide" className="text-[#C084FC] underline">Self-Host Rehberi</a>
+              <a href="https://github.com/Xivizley/xivizley" className="text-[#C084FC] underline">GitHub Deposu</a>
+            </div>
+          </div>
+        </noscript>
         <Providers>{children}</Providers>
+        <AffiliateTracker />
+        <TrafficTracker />
         {/* Directory Verification Backlink */}
         <div className="sr-only">
           <a href="https://smolrank.com/projects/xivizley?utm_source=badge" target="_blank" rel="noopener noreferrer">

@@ -21,7 +21,9 @@ import { useI18nStore } from '@/lib/i18n/store';
 import { useToast } from '@/lib/hooks/useToast';
 import { ToastContainer } from '@/components/shared/Toast';
 import { getTemplateSponsor } from '@/lib/config/sponsors';
+import { InfraPartnerBar } from '@/components/shared/InfraPartnerBar';
 import { cn } from '@/lib/utils';
+import { isCommercialAdsDisabled } from '@/lib/utils/adPolicy';
 
 const CATEGORY_NAMES_EN: Record<TemplateCategory, string> = {
   all: 'All Stacks',
@@ -159,6 +161,34 @@ const STACK_EN_MAP: Record<string, { title: string; desc: string }> = {
   'pterodactyl-game-panel': {
     title: 'Pterodactyl Game Management Panel',
     desc: 'Industry standard open-source control panel for hosting and managing Minecraft, CS2, Palworld and Rust servers with isolated Docker nodes.',
+  },
+  'ultimate-arr-media': {
+    title: 'Ultimate *Arr Media Automation',
+    desc: 'Fully automated media stack: request portal (Jellyseerr), central index management (Prowlarr), series and movie tracking (Sonarr/Radarr), automatic subtitles (Bazarr), download client (qBittorrent) and VPN-protected traffic (Gluetun) keep your Jellyfin library filling itself.',
+  },
+  'lightweight-homelab-ops': {
+    title: 'Lightweight Homelab Observability & Ops',
+    desc: 'Low-footprint trio: compose management (Dockge), lightweight system monitoring (Beszel) and a single-pane launch dashboard (Homarr). Ideal for mini servers and first-time self-hosters.',
+  },
+  'ai-rag-vector-stack': {
+    title: 'Local AI & RAG Vector Studio',
+    desc: 'Private AI pipeline for semantic search and document chat. Qdrant vector database, Ollama open-weight language models, and LibreChat multi-model chat UI combined in a single compose stack.',
+  },
+  'homelab-silent-sentinel': {
+    title: 'Silent Homelab Sentinel & Disk Health Radar',
+    desc: 'Zero-config server health, hard drive S.M.A.R.T telemetry and instant push alerts. Monitors endpoint uptime with Gatus and dispatches alerts directly to your devices via Ntfy.',
+  },
+  'rust-dedicated-arena': {
+    title: 'Rust Dedicated Pro Survival Arena',
+    desc: 'SteamCMD-based, automated world backups, and web-based RCON management panel for high-performance Rust dedicated server hosting.',
+  },
+  'valheim-viking-coop': {
+    title: 'Valheim Viking Co-op Dedicated Server',
+    desc: 'Low-latency, automatic world backups, and BepInEx mod support for hosting a seamless Norse mythology multiplayer survival realm.',
+  },
+  'autonomous-ai-agent-hub': {
+    title: 'Autonomous AI Agent & Web Search Hub',
+    desc: 'Visual workflow automation (n8n), local LLM inference (Ollama), privacy-first metasearch (SearXNG), and long-term vector memory (Qdrant) united in an autonomous agent pipeline.',
   },
 };
 
@@ -409,6 +439,11 @@ export function TemplatesClient() {
               );
             })}
           </div>
+        </div>
+
+        {/* Altyapı ortakları — tıklama odaklı üst şerit */}
+        <div className="mb-6 border border-[#2B1A42] bg-[#120A21]">
+          <InfraPartnerBar placement="templates-top" className="border-0 bg-transparent" />
         </div>
 
         {/* Status Bar / Counter Band */}
@@ -683,72 +718,76 @@ export function TemplatesClient() {
         )}
 
         {/* Affiliate & Sponsorship Disclosure Panel */}
-        <div className="mt-14 rounded-[2px] border border-[#2B1A42] bg-[#0E0720] p-5 font-mono text-[12px] text-[#A19BAF] leading-relaxed">
-          <div className="flex items-start gap-3">
-            <span className="font-mono text-[#C084FC] font-bold text-sm shrink-0">[ i ]</span>
-            <div>
-              <p className="font-semibold text-[#F5F3FF] tracking-wide uppercase text-[11px] mb-1">
-                {isTr ? 'Affiliate & Sponsorluk Bildirimi' : 'Affiliate & Sponsorship Disclosure'}
-              </p>
-              <p className="text-[11px] text-[#8B7D9E] leading-relaxed">
-                {isTr
-                  ? 'Bu sitedeki ve şablon kartlarındaki bazı bağlantılar iş ortaklarımıza (OWEB, Hosting.com.tr) aittir. Bu bağlantılar üzerinden bir sunucu/VDS satın alırsanız XIVIZLEY komisyon kazanabilir. Bu durum sizin için ödeyeceğiniz fiyatı değiştirmez veya artırmaz. Tüm şablonlar, araçlar ve tuval %100 ücretsizdir; herhangi bir ödeme duvarı (paywall) bulunmaz.'
-                  : 'Some links on this site and within template cards belong to our affiliate partners (OWEB, Hosting.com.tr). If you purchase a server or VDS through these links, XIVIZLEY may earn a small commission at no additional cost to you. All architecture templates and canvas tools remain 100% free and open for everyone with zero paywalls.'}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Sponsor & Infrastructure Cadre */}
-        <div className="mt-12 rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-6 sm:p-8">
-          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-            <div className="max-w-2xl">
-              <div className="flex items-center gap-2 mb-2 font-mono text-[10px] tracking-[0.18em] text-[#C084FC] uppercase font-bold">
-                <span>⚡ {isTr ? 'RESMİ ALTYAPI SPONSORLARIMIZ' : 'OFFICIAL INFRASTRUCTURE SPONSORS'}</span>
-                <span className="text-[#3B255E]">//</span>
-                <span className="text-[#8B7D9E]">DIN EN 61082-1 SPEC</span>
+        {!isCommercialAdsDisabled() && (
+          <>
+            <div className="mt-14 rounded-[2px] border border-[#2B1A42] bg-[#0E0720] p-5 font-mono text-[12px] text-[#A19BAF] leading-relaxed">
+              <div className="flex items-start gap-3">
+                <span className="font-mono text-[#C084FC] font-bold text-sm shrink-0">[ i ]</span>
+                <div>
+                  <p className="font-semibold text-[#F5F3FF] tracking-wide uppercase text-[11px] mb-1">
+                    {isTr ? 'Affiliate & Sponsorluk Bildirimi' : 'Affiliate & Sponsorship Disclosure'}
+                  </p>
+                  <p className="text-[11px] text-[#8B7D9E] leading-relaxed">
+                    {isTr
+                      ? 'Bu sitedeki ve şablon kartlarındaki bazı bağlantılar iş ortaklarımıza (OWEB, Hosting.com.tr) aittir. Bu bağlantılar üzerinden bir sunucu/VDS satın alırsanız XIVIZLEY komisyon kazanabilir. Bu durum sizin için ödeyeceğiniz fiyatı değiştirmez veya artırmaz. Tüm şablonlar, araçlar ve tuval %100 ücretsizdir; herhangi bir ödeme duvarı (paywall) bulunmaz.'
+                      : 'Some links on this site and within template cards belong to our affiliate partners (OWEB, Hosting.com.tr). If you purchase a server or VDS through these links, XIVIZLEY may earn a small commission at no additional cost to you. All architecture templates and canvas tools remain 100% free and open for everyone with zero paywalls.'}
+                  </p>
+                </div>
               </div>
-              <h3
-                className="text-2xl sm:text-3xl font-bold text-[#F5F3FF] tracking-tight"
-                style={{ fontFamily: 'var(--font-serif, Georgia, serif)' }}
-              >
-                {isTr
-                  ? 'Şablonlarınızı 10 Gbit/s NVMe VDS Altyapısında Çalıştırın'
-                  : 'Run Your Stacks on 10 Gbps NVMe VDS Infrastructure'}
-              </h3>
-              <p className="mt-2 font-mono text-[12px] sm:text-[13px] text-[#A19BAF] leading-relaxed">
-                {isTr
-                  ? 'OWEB TR Cloud 10 Gbps Datacenter NVMe ve Hosting.com.tr %50 indirimli VDS Ultra paketleriyle tüm Docker yığınlarınızı sıfır gecikmeyle barındırın.'
-                  : 'Host all your Docker stacks with zero latency using OWEB TR Cloud 10 Gbps Datacenter NVMe and Hosting.com.tr 50% discount VDS Ultra plans.'}
-              </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 shrink-0 w-full sm:w-auto">
-              <a
-                href="https://www.oweb.net.tr/aff.php?aff=975"
-                target="_blank"
-                rel="noopener noreferrer sponsored"
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-[2px] border border-[#2B1A42] bg-[#0E0720] hover:border-[#8B5CF6] hover:text-[#C084FC] px-5 py-3 font-mono text-[12px] font-semibold text-[#F5F3FF] transition-colors"
-              >
-                <span>{isTr ? '⚡ OWEB TR Cloud (10 Gbps VDS)' : '⚡ OWEB TR Cloud (10 Gbps)'}</span>
-                <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-                  <path d="M2 8l6-6M4 2h4v4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="square" />
-                </svg>
-              </a>
-              <a
-                href="https://www.hosting.com.tr/aff.php?aff=1702"
-                target="_blank"
-                rel="noopener noreferrer sponsored"
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-[2px] bg-[#8B5CF6] hover:bg-[#7C3AED] px-5 py-3 font-mono text-[12px] font-semibold text-white transition-colors"
-              >
-                <span>{isTr ? '%50 İndirimli VDS Kirala' : 'Rent VDS with 50% Off'}</span>
-                <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-                  <path d="M2 8l6-6M4 2h4v4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="square" />
-                </svg>
-              </a>
+            {/* Sponsor & Infrastructure Cadre */}
+            <div className="mt-12 rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-6 sm:p-8">
+              <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+                <div className="max-w-2xl">
+                  <div className="flex items-center gap-2 mb-2 font-mono text-[10px] tracking-[0.18em] text-[#C084FC] uppercase font-bold">
+                    <span>⚡ {isTr ? 'RESMİ ALTYAPI SPONSORLARIMIZ' : 'OFFICIAL INFRASTRUCTURE SPONSORS'}</span>
+                    <span className="text-[#3B255E]">//</span>
+                    <span className="text-[#8B7D9E]">DIN EN 61082-1 SPEC</span>
+                  </div>
+                  <h3
+                    className="text-2xl sm:text-3xl font-bold text-[#F5F3FF] tracking-tight"
+                    style={{ fontFamily: 'var(--font-serif, Georgia, serif)' }}
+                  >
+                    {isTr
+                      ? 'Şablonlarınızı 10 Gbit/s NVMe VDS Altyapısında Çalıştırın'
+                      : 'Run Your Stacks on 10 Gbps NVMe VDS Infrastructure'}
+                  </h3>
+                  <p className="mt-2 font-mono text-[12px] sm:text-[13px] text-[#A19BAF] leading-relaxed">
+                    {isTr
+                      ? 'OWEB TR Cloud 10 Gbps Datacenter NVMe ve Hosting.com.tr %50 indirimli VDS Ultra paketleriyle tüm Docker yığınlarınızı sıfır gecikmeyle barındırın.'
+                      : 'Host all your Docker stacks with zero latency using OWEB TR Cloud 10 Gbps Datacenter NVMe and Hosting.com.tr 50% discount VDS Ultra plans.'}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 shrink-0 w-full sm:w-auto">
+                  <a
+                    href="https://www.oweb.net.tr/aff.php?aff=975"
+                    target="_blank"
+                    rel="noopener noreferrer sponsored"
+                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-[2px] border border-[#2B1A42] bg-[#0E0720] hover:border-[#8B5CF6] hover:text-[#C084FC] px-5 py-3 font-mono text-[12px] font-semibold text-[#F5F3FF] transition-colors"
+                  >
+                    <span>{isTr ? '⚡ OWEB TR Cloud (10 Gbps VDS)' : '⚡ OWEB TR Cloud (10 Gbps)'}</span>
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+                      <path d="M2 8l6-6M4 2h4v4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="square" />
+                    </svg>
+                  </a>
+                  <a
+                    href="https://www.hosting.com.tr/aff.php?aff=1702"
+                    target="_blank"
+                    rel="noopener noreferrer sponsored"
+                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-[2px] bg-[#8B5CF6] hover:bg-[#7C3AED] px-5 py-3 font-mono text-[12px] font-semibold text-white transition-colors"
+                  >
+                    <span>{isTr ? '%50 İndirimli VDS Kirala' : 'Rent VDS with 50% Off'}</span>
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+                      <path d="M2 8l6-6M4 2h4v4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="square" />
+                    </svg>
+                  </a>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
+          </>
+        )}
       </div>
 
       <ToastContainer toasts={toasts} onDismiss={dismiss} />

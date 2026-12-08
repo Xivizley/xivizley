@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XIVIZLEY Agent — Homelab & Server Architect</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚀</text></svg>" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="bg-[#050811] text-slate-100 min-h-screen flex flex-col font-sans overflow-x-hidden selection:bg-cyan-500 selection:text-black">
+
+  <!-- Background Ambient Glow -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+    <div class="absolute -top-40 left-1/4 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl"></div>
+    <div class="absolute top-1/3 -right-20 w-96 h-96 bg-violet-500/10 rounded-full blur-3xl"></div>
+    <div class="absolute -bottom-20 left-1/3 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl"></div>
+  </div>
+
+  <!-- ─── Top Navigation Bar ─── -->
+  <header class="relative z-20 flex items-center justify-between px-6 py-3.5 border-b border-slate-800/80 bg-slate-950/70 backdrop-blur-xl">
+    <div class="flex items-center gap-3">
+      <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 shadow-lg shadow-cyan-500/20 text-lg font-black text-black">
+        ⚡
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-extrabold tracking-wider bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400 bg-clip-text text-transparent">
+            XIVIZLEY Agent
+          </span>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
+            v1.0 AGENT
+          </span>
+        </div>
+        <p class="text-[10px] text-slate-400" id="hostname-display">Sunucu: Yükleniyor...</p>
+      </div>
+    </div>
+
+    <!-- Center OWEB VIP Badge -->
+    <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl border border-cyan-500/30 bg-cyan-950/40 text-xs font-semibold text-cyan-300 shadow-inner">
+      <span class="flex h-2 w-2 rounded-full bg-cyan-400 animate-ping"></span>
+      <span id="sponsor-badge">OWEB / VERİUP Bulut (Ultra Hız ⚡)</span>
+    </div>
+
+    <!-- Right Controls -->
+    <div class="flex items-center gap-3">
+      <div class="text-right hidden sm:block">
+        <p class="text-xs font-mono font-bold text-slate-200" id="clock-display">00:00:00</p>
+        <p class="text-[10px] text-slate-500" id="uptime-display">Uptime: 0s</p>
+      </div>
+
+      <button onclick="openModal('cloud-sync-modal')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-violet-600 hover:from-cyan-500 hover:to-violet-500 text-xs font-bold text-white shadow-lg shadow-cyan-500/20 active:scale-95 transition-all">
+        <i data-lucide="cloud-lightning" class="w-3.5 h-3.5"></i>
+        <span>Site ile Eşle</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ─── Main Desktop Area ─── -->
+  <main class="relative z-10 flex-1 p-6 max-w-7xl w-full mx-auto space-y-6 pb-28">
+
+    <!-- 1. System Health Widget -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- CPU -->
+      <div class="glass-card p-4 rounded-2xl border border-slate-800/80 bg-slate-900/60 backdrop-blur-md shadow-xl flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-400 mb-1">
+            <i data-lucide="cpu" class="w-3.5 h-3.5 text-cyan-400"></i> İşlemci (CPU)
+          </div>
+          <p class="text-2xl font-bold font-mono text-slate-100" id="cpu-val">%0</p>
+          <p class="text-[10px] text-slate-500" id="cpu-sub">0 Çekirdek</p>
+        </div>
+        <div class="w-12 h-12 rounded-full border-4 border-slate-800 flex items-center justify-center font-mono text-xs font-bold text-cyan-400" id="cpu-ring">
+          0%
+        </div>
+      </div>
+
+      <!-- RAM -->
+      <div class="glass-card p-4 rounded-2xl border border-slate-800/80 bg-slate-900/60 backdrop-blur-md shadow-xl flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-400 mb-1">
+            <i data-lucide="memory-stick" class="w-3.5 h-3.5 text-emerald-400"></i> Bellek (RAM)
+          </div>
+          <p class="text-2xl font-bold font-mono text-slate-100" id="ram-val">0 MB</p>
+          <p class="text-[10px] text-slate-500" id="ram-sub">/ 4096 MB</p>
+        </div>
+        <div class="w-12 h-12 rounded-full border-4 border-slate-800 flex items-center justify-center font-mono text-xs font-bold text-emerald-400" id="ram-ring">
+          0%
+        </div>
+      </div>
+
+      <!-- Disk -->
+      <div class="glass-card p-4 rounded-2xl border border-slate-800/80 bg-slate-900/60 backdrop-blur-md shadow-xl flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-400 mb-1">
+            <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-amber-400"></i> Depolama (SSD)
+          </div>
+          <p class="text-2xl font-bold font-mono text-slate-100" id="disk-val">0 GB</p>
+          <p class="text-[10px] text-slate-500" id="disk-sub">/ 50.0 GB</p>
+        </div>
+        <div class="w-12 h-12 rounded-full border-4 border-slate-800 flex items-center justify-center font-mono text-xs font-bold text-amber-400" id="disk-ring">
+          0%
+        </div>
+      </div>
+
+      <!-- Network -->
+      <div class="glass-card p-4 rounded-2xl border border-slate-800/80 bg-slate-900/60 backdrop-blur-md shadow-xl flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-400 mb-1">
+            <i data-lucide="activity" class="w-3.5 h-3.5 text-violet-400"></i> Ağ Trafiği (I/O)
+          </div>
+          <p class="text-xs font-mono font-bold text-slate-200 mt-1">↓ <span id="net-rx">0 KB/s</span></p>
+          <p class="text-xs font-mono font-bold text-slate-200">↑ <span id="net-tx">0 KB/s</span></p>
+        </div>
+        <div class="p-3 rounded-xl bg-violet-500/10 border border-violet-500/30 text-violet-400">
+          <i data-lucide="wifi" class="w-6 h-6"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Installed Apps Grid Header -->
+    <div class="flex items-center justify-between pt-2">
+      <div class="flex items-center gap-2">
+        <i data-lucide="layout-grid" class="w-4 h-4 text-cyan-400"></i>
+        <h2 class="text-base font-bold text-slate-200">Yüklü Servisler & Konteynerler</h2>
+        <span class="text-xs font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-400" id="container-count">0</span>
+      </div>
+
+      <button onclick="openModal('app-store-modal')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-xs font-semibold text-cyan-300 transition-all">
+        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+        <span>App Store'dan Ekle</span>
+      </button>
+    </div>
+
+    <!-- Apps Container Grid -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4" id="apps-grid">
+      <!-- Injected via JavaScript -->
+      <div class="col-span-full py-12 text-center text-slate-500">
+        <i data-lucide="loader-2" class="w-6 h-6 animate-spin mx-auto mb-2 text-cyan-400"></i>
+        Konteynerler taranıyor...
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ─── Bottom Floating CasaOS Dock ─── -->
+  <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 p-2 rounded-2xl border border-slate-700/80 bg-slate-900/90 backdrop-blur-2xl shadow-2xl ring-1 ring-cyan-500/20">
+    <!-- App Store -->
+    <button onclick="openModal('app-store-modal')" class="dock-btn group" title="XIVIZLEY App Store">
+      <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shadow-lg transition-transform group-hover:scale-110">
+        <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+      </div>
+      <span class="dock-tooltip">App Store</span>
+    </button>
+
+    <!-- File Manager -->
+    <button onclick="openModal('file-manager-modal')" class="dock-btn group" title="Dosya & Kod Düzenleyici">
+      <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-blue-500 to-cyan-500 flex items-center justify-center text-white shadow-lg transition-transform group-hover:scale-110">
+        <i data-lucide="folder-code" class="w-5 h-5"></i>
+      </div>
+      <span class="dock-tooltip">Dosyalar</span>
+    </button>
+
+    <!-- Container Manager -->
+    <button onclick="openModal('containers-modal')" class="dock-btn group" title="Konteyner Yönetimi">
+      <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-cyan-500 to-emerald-500 flex items-center justify-center text-white shadow-lg transition-transform group-hover:scale-110">
+        <i data-lucide="boxes" class="w-5 h-5"></i>
+      </div>
+      <span class="dock-tooltip">Konteynerler</span>
+    </button>
+
+    <!-- AI Architect -->
+    <button onclick="openModal('ai-doctor-modal')" class="dock-btn group" title="AI Sunucu Doktoru">
+      <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-purple-500 to-pink-500 flex items-center justify-center text-white shadow-lg transition-transform group-hover:scale-110">
+        <i data-lucide="sparkles" class="w-5 h-5"></i>
+      </div>
+      <span class="dock-tooltip">AI Doktor</span>
+    </button>
+
+    <!-- Cloud Sync -->
+    <button onclick="openModal('cloud-sync-modal')" class="dock-btn group" title="Site ile Canlı Senkronizasyon">
+      <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-lg transition-transform group-hover:scale-110">
+        <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+      </div>
+      <span class="dock-tooltip">Cloud Sync</span>
+    </button>
+  </div>
+
+  <!-- ─── MODALS ─── -->
+
+  <!-- 1. App Store Modal -->
+  <div id="app-store-modal" class="modal-overlay hidden">
+    <div class="modal-box max-w-4xl h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 rounded-xl bg-amber-500/20 text-amber-400">
+            <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">XIVIZLEY App Store</h3>
+            <p class="text-xs text-slate-400">Sitemizdeki tüm popüler servisleri tek tıkla kurun</p>
+          </div>
+        </div>
+        <button onclick="closeModal('app-store-modal')" class="text-slate-500 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Search & Categories -->
+      <div class="py-3 flex flex-wrap gap-2 items-center justify-between border-b border-slate-800/80">
+        <input type="text" id="app-search" placeholder="Uygulama ara (Plex, Nextcloud, AdGuard...)" class="rounded-xl border border-slate-700 bg-slate-900/80 px-3.5 py-1.5 text-xs text-slate-200 placeholder-slate-500 w-64 focus:outline-none focus:border-cyan-500" oninput="filterApps()" />
+        <div class="flex gap-1 overflow-x-auto text-xs" id="app-categories">
+          <!-- Injected via JS -->
+        </div>
+      </div>
+
+      <!-- App Grid -->
+      <div class="flex-1 overflow-y-auto py-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5" id="store-grid">
+        <!-- Injected via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. File Manager & Code Editor Modal -->
+  <div id="file-manager-modal" class="modal-overlay hidden">
+    <div class="modal-box max-w-5xl h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <div class="p-1.5 rounded-lg bg-blue-500/20 text-blue-400">
+            <i data-lucide="folder-code" class="w-4 h-4"></i>
+          </div>
+          <span class="text-sm font-bold text-white">Web Dosya & Kod Düzenleyici</span>
+          <span class="text-xs font-mono text-cyan-400 bg-slate-900 px-2 py-0.5 rounded" id="current-file-path">/root</span>
+        </div>
+        <button onclick="closeModal('file-manager-modal')" class="text-slate-500 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 flex overflow-hidden pt-3 gap-3">
+        <!-- File Tree / List -->
+        <div class="w-64 border-r border-slate-800/80 pr-3 overflow-y-auto space-y-1" id="file-list">
+          <!-- Injected via JS -->
+        </div>
+
+        <!-- Editor Area -->
+        <div class="flex-1 flex flex-col bg-[#080d1a] rounded-xl border border-slate-800 p-3">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-800 mb-2">
+            <span class="text-xs font-mono text-slate-400" id="editing-filename">Bir dosya seçin</span>
+            <button onclick="saveFileContent()" id="save-file-btn" class="hidden flex items-center gap-1.5 px-3 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs font-bold text-white shadow-sm transition-all">
+              <i data-lucide="save" class="w-3.5 h-3.5"></i>
+              <span>Kaydet</span>
+            </button>
+          </div>
+          <textarea id="file-editor" class="flex-1 w-full bg-transparent font-mono text-xs text-slate-200 resize-none focus:outline-none scrollbar-thin scrollbar-thumb-slate-700" placeholder="Sol menüden düzenlemek istediğiniz dosyaya (config.php, .env, docker-compose.yml vb.) tıklayın..."></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Containers Modal -->
+  <div id="containers-modal" class="modal-overlay hidden">
+    <div class="modal-box max-w-4xl h-[80vh] flex flex-col">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <div class="p-2 rounded-xl bg-cyan-500/20 text-cyan-400">
+            <i data-lucide="boxes" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">Canlı Konteyner Yönetimi</h3>
+            <p class="text-xs text-slate-400">Sunucudaki tüm Docker servislerini yönetin ve logları izleyin</p>
+          </div>
+        </div>
+        <button onclick="closeModal('containers-modal')" class="text-slate-500 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto py-3 space-y-2" id="containers-table">
+        <!-- Injected via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Container Logs Modal -->
+  <div id="logs-modal" class="modal-overlay hidden">
+    <div class="modal-box max-w-4xl h-[80vh] flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <i data-lucide="terminal" class="w-4 h-4 text-cyan-400"></i>
+          <span class="text-sm font-bold text-white" id="logs-title">Konteyner Logları</span>
+        </div>
+        <button onclick="closeModal('logs-modal')" class="text-slate-500 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <pre id="logs-content" class="flex-1 overflow-y-auto bg-black/80 rounded-xl p-4 font-mono text-[11px] text-emerald-400 scrollbar-thin scrollbar-thumb-slate-700"></pre>
+    </div>
+  </div>
+
+  <!-- 5. AI Doctor Modal -->
+  <div id="ai-doctor-modal" class="modal-overlay hidden">
+    <div class="modal-box max-w-lg flex flex-col">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <div class="p-2 rounded-xl bg-purple-500/20 text-purple-400">
+            <i data-lucide="sparkles" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">AI Sistem Doktoru</h3>
+            <p class="text-xs text-slate-400">Sunucu sağlığı ve güvenlik kontrolü</p>
+          </div>
+        </div>
+        <button onclick="closeModal('ai-doctor-modal')" class="text-slate-500 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="py-4 space-y-3" id="ai-doctor-content">
+        <button onclick="runAIDiagnostic()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-xs font-bold text-white transition-all shadow-lg shadow-purple-500/20">
+          🔍 Sunucumu Şimdi Tara
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Cloud Sync / Pairing Modal -->
+  <div id="cloud-sync-modal" class="modal-overlay hidden">
+    <div class="modal-box max-w-md flex flex-col">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <div class="p-2 rounded-xl bg-indigo-500/20 text-indigo-400">
+            <i data-lucide="cloud-lightning" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">XIVIZLEY Cloud Push</h3>
+            <p class="text-xs text-slate-400">xivizley.com.tr ile 1-tıkla canlı dağıtım</p>
+          </div>
+        </div>
+        <button onclick="closeModal('cloud-sync-modal')" class="text-slate-500 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="py-4 space-y-3 text-xs text-slate-300">
+        <p>Sitemiz (`xivizley.com.tr`) üzerinden tasarladığınız mimarileri tek tıkla buraya göndermek için:</p>
+        <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-1 font-mono text-[11px]">
+          <p class="text-slate-400">Ajan Webhook Adresiniz:</p>
+          <p class="text-cyan-400 font-bold" id="webhook-url">http://178.251.238.2:8050/api/cloud-push</p>
+        </div>
+        <p class="text-slate-400 text-[11px]">Sitemizde "Sunucuya Kur" butonuna bastığınızda bu adresi girerek doğrudan dağıtım yapabilirsiniz.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -15,8 +15,10 @@ import {
   extractRequiredHostPorts,
 } from '@/lib/generators/deploymentGenerator';
 import { generateCode } from '@/lib/generators/composeGenerator';
-import { getRecommendedVdsPlan } from '@/lib/config/sponsors';
+import { getRecommendedVdsPlan, getRecommendedOwebPlan, SPONSORS } from '@/lib/config/sponsors';
 import { MODULE_CATALOG } from '@/lib/data/modules';
+import { calculateHardwareEstimate, resolveModuleResources } from '@/lib/utils/hardwareEstimator';
+import { isCommercialAdsDisabled } from '@/lib/utils/adPolicy';
 import { cn } from '@/lib/utils';
 import {
   Copy,
@@ -35,14 +37,21 @@ import {
   Layers,
   Activity,
   Cpu,
+  HardDrive,
+  Gauge,
+  Sparkles,
+  Zap,
+  Cloud,
+  ArrowRight,
 } from 'lucide-react';
 
 interface DeployModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialTab?: 'quick' | 'manual' | 'compose' | 'preflight' | 'cloud-push' | 'suite' | 'files' | 'vps';
 }
 
-export function DeployModal({ isOpen, onClose }: DeployModalProps) {
+export function DeployModal({ isOpen, onClose, initialTab }: DeployModalProps) {
   const lang = useI18nStore((s) => s.lang);
   const isTr = lang === 'tr';
   const isPt = lang === 'pt';
@@ -50,19 +59,25 @@ export function DeployModal({ isOpen, onClose }: DeployModalProps) {
   const nodes = useArchitectStore((s) => s.nodes);
   const edges = useArchitectStore((s) => s.edges);
 
-  const [activeTab, setActiveTab] = useState<'quick' | 'manual' | 'compose' | 'preflight' | 'cloud-push' | 'files' | 'vps'>('quick');
+  const [activeTab, setActiveTab] = useState<'quick' | 'manual' | 'compose' | 'preflight' | 'cloud-push' | 'suite' | 'files' | 'vps'>(initialTab || 'quick');
+
+  useEffect(() => {
+    if (isOpen && initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
   const [dockerOption, setDockerOption] = useState<'installed' | 'autoInstall'>('installed');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showScriptViewer, setShowScriptViewer] = useState(false);
 
-  // XIVIZLEY OS Cloud Push State
+  // XIVIZLEY Installer & Agent — Cloud Push State
   const [agentUrl, setAgentUrl] = useState('');
   const [agentToken, setAgentToken] = useState('');
   const [pushStatus, setPushStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [pushMessage, setPushMessage] = useState('');
 
   // Pre-Deploy Live Ping & Port Radar State
-  const [radarIp, setRadarIp] = useState('203.0.113.1');
+  const [radarIp, setRadarIp] = useState(process.env.NEXT_PUBLIC_DEFAULT_RADAR_IP || '');
   const [radarSshPort, setRadarSshPort] = useState('22');
   const [radarScanning, setRadarScanning] = useState(false);
   const [radarResult, setRadarResult] = useState<{
@@ -110,6 +125,15 @@ export function DeployModal({ isOpen, onClose }: DeployModalProps) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  // If modal opened with zero nodes, auto-seed starter stack so user immediately has working deployment
+  useEffect(() => {
+    if (isOpen && nodes.length === 0) {
+      const store = useArchitectStore.getState();
+      store.addModule('nginx-proxy-manager', { x: 140, y: 160 });
+      store.addModule('vaultwarden', { x: 440, y: 160 });
+    }
+  }, [isOpen, nodes.length]);
+
   const { dockerCompose } = useMemo(() => generateCode(nodes, edges), [nodes, edges]);
   const deployScript = useMemo(
     () => generateVdsDeployScript(nodes, edges, { title: 'XIVIZLEY Homelab Stack' }),
@@ -118,8 +142,72 @@ export function DeployModal({ isOpen, onClose }: DeployModalProps) {
   const readmeContent = useMemo(() => generateDeploymentReadme(nodes, 'XIVIZLEY Homelab Stack'), [nodes]);
   const requiredPorts = useMemo(() => extractRequiredHostPorts(nodes), [nodes]);
 
-  const estimatedRamMB = useMemo(() => Math.max(1024, nodes.length * 450), [nodes]);
-  const recommendedPlan = useMemo(() => getRecommendedVdsPlan(estimatedRamMB), [estimatedRamMB]);
+  // Detailed Per-Node & Total Resource Sizing Calculation (DIN EN 61082-1 Spec)
+  const sizingAnalysis = useMemo(() => {
+    const estimate = calculateHardwareEstimate(nodes, lang);
+
+    // Identify if an explicit OS module (ubuntu-server, debian, etc.) is in the canvas
+    const osNode = nodes.find((n) => {
+      const mod = MODULE_CATALOG.find((m) => m.id === n.data?.moduleId);
+      return mod?.isOS || n.data?.moduleId === 'ubuntu-server' || n.data?.moduleId === 'debian';
+    });
+
+    const baseOS = osNode
+      ? {
+          label: osNode.data?.label || (isTr ? 'Ubuntu 22.04 LTS (Host)' : isPt ? 'Ubuntu 22.04 LTS (Host)' : 'Ubuntu 22.04 LTS (Host)'),
+          ...resolveModuleResources(osNode.data?.moduleId || 'ubuntu-server', MODULE_CATALOG.find((m) => m.id === osNode.data?.moduleId)?.resources),
+          category: 'os',
+        }
+      : {
+          label: isTr ? 'Ubuntu 22.04 LTS + Docker Host (Çekirdek Sistem)' : isPt ? 'Ubuntu 22.04 LTS + Docker Host (Sistema Base)' : 'Ubuntu 22.04 LTS + Docker Host (Base System)',
+          ramMB: 256,
+          cpuCores: 1.0,
+          diskGB: 5,
+          category: 'os',
+        };
+
+    const containerBreakdown = nodes
+      .filter((n) => n.id !== osNode?.id)
+      .map((node) => {
+        const modId = node.data?.moduleId || '';
+        const mod = MODULE_CATALOG.find((m) => m.id === modId);
+        const res = resolveModuleResources(modId, mod?.resources);
+
+        return {
+          id: node.id,
+          name: node.data?.label || mod?.name || modId,
+          moduleId: modId,
+          category: mod?.category || 'app',
+          dockerImage: mod?.dockerImage || modId,
+          ramMB: res.ramMB,
+          cpuCores: res.cpuCores,
+          diskGB: res.diskGB,
+        };
+      });
+
+    const totalRamMB = estimate.totalRamMB;
+    const totalRamGB = (totalRamMB / 1024).toFixed(1);
+    const totalCpuCores = Math.max(2, estimate.totalCpuCores);
+    const totalDiskGB = Math.max(30, estimate.totalDiskGB);
+
+    const recommendedHosting = getRecommendedVdsPlan(totalRamMB);
+    const recommendedOweb = getRecommendedOwebPlan(totalRamMB);
+
+    return {
+      baseOS,
+      containerBreakdown,
+      totalRamMB,
+      totalRamGB,
+      totalCpuCores,
+      totalDiskGB,
+      containerCount: containerBreakdown.length,
+      recommendedHosting,
+      recommendedOweb,
+    };
+  }, [nodes, lang, isTr, isPt]);
+
+  const estimatedRamMB = sizingAnalysis.totalRamMB;
+  const recommendedPlan = sizingAnalysis.recommendedHosting;
   const firstAppModule = useMemo(() => nodes.find((n) => n.data?.moduleId && n.data?.moduleId !== 'ubuntu-server' && n.data?.moduleId !== 'debian')?.data?.moduleId, [nodes]);
 
 
@@ -242,7 +330,17 @@ export function DeployModal({ isOpen, onClose }: DeployModalProps) {
     const json = JSON.stringify(compactNodes);
     let base64 = '';
     try {
-      if (typeof Buffer !== 'undefined') {
+      if (typeof TextEncoder !== 'undefined' && typeof btoa !== 'undefined') {
+        const bytes = new TextEncoder().encode(json);
+        let binString = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binString += String.fromCharCode(bytes[i]!);
+        }
+        base64 = btoa(binString)
+          .replace(/\+/g, '-')
+          .replace(/\//g, '_')
+          .replace(/=+$/, '');
+      } else if (typeof Buffer !== 'undefined') {
         base64 = Buffer.from(json, 'utf-8').toString('base64url');
       } else if (typeof btoa !== 'undefined') {
         base64 = btoa(encodeURIComponent(json).replace(/%([0-9A-F]{2})/g, (_, p1) => String.fromCharCode(parseInt(p1, 16))))
@@ -295,6 +393,39 @@ export function DeployModal({ isOpen, onClose }: DeployModalProps) {
     }
   };
 
+  const handleCopySpecSheet = () => {
+    const lines = [
+      '============================================================',
+      'XIVIZLEY VDS DONANIM VE BULUT GEREKSİNİM ŞARTNAMESİ',
+      `Tarih: ${new Date().toLocaleDateString(isTr ? 'tr-TR' : isPt ? 'pt-BR' : 'en-US')} | Lead Architect: Alperen Celal // XIVIZLEY`,
+      `Şartname Referans No: SPEC-VDS-${Date.now().toString(36).toUpperCase()}`,
+      '------------------------------------------------------------',
+      '1. HESAPLANAN ASGARİ DONANIM VE ALTYAPI GEREKSİNİMLERİ:',
+      `• Asgari RAM        : ~${sizingAnalysis.totalRamGB} GB (Önerilen: ${sizingAnalysis.recommendedOweb?.minRamGB || 4} GB DDR4/DDR5)`,
+      `• Asgari vCPU       : ${sizingAnalysis.totalCpuCores} Çekirdek (Yüksek Saat Hızlı KVM)`,
+      `• Asgari NVMe Disk  : ${sizingAnalysis.totalDiskGB} GB NVMe SSD (Yüksek IOPS)`,
+      '• Ağ Kapasitesi     : 1 Gbit/s veya 10 Gbit/s Port (Düşük Gecikmeli TR Ağı)',
+      '• Sanallaştırma     : KVM / Dedicated Resource VDS',
+      '',
+      '2. KONTEYNER VE SERVİS KAYNAK DAĞILIMI (DIN EN 61082-1):',
+      `[0] ${sizingAnalysis.baseOS.label} : ${sizingAnalysis.baseOS.ramMB} MB RAM | ${sizingAnalysis.baseOS.cpuCores} vCPU | ${sizingAnalysis.baseOS.diskGB} GB Disk`,
+      ...sizingAnalysis.containerBreakdown.map(
+        (c, idx) => `[${idx + 1}] ${c.name} (${c.moduleId}) : ${c.ramMB} MB RAM | ${c.cpuCores} vCPU | ${c.diskGB} GB Disk`
+      ),
+      ...(!isCommercialAdsDisabled() ? [
+        '',
+        '3. RESMİ DOĞRULANMIŞ BULUT PLANLARI (1-TIK KURULUM UYUMLU):',
+        `• OWEB TR Cloud     : ${sizingAnalysis.recommendedOweb?.planName || 'OWEB TR Cloud'} (${sizingAnalysis.recommendedOweb?.specs || '10 Gbps NVMe'})`,
+        `  Referans & Satın Alma: https://www.oweb.net.tr/aff.php?aff=975`,
+        `• Hosting.com.tr    : ${sizingAnalysis.recommendedHosting?.planName || 'Hosting.com.tr VPS'} (${sizingAnalysis.recommendedHosting?.specs || 'NVMe VDS'})`,
+        `  Referans & Satın Alma: https://www.hosting.com.tr/aff.php?aff=1702`,
+      ] : []),
+      '============================================================',
+    ];
+
+    handleCopy(lines.join('\n'), 'specSheet');
+  };
+
   const handleDownloadFile = (content: string, filename: string, type: string) => {
     const blob = new Blob([content], { type });
     const url = URL.createObjectURL(blob);
@@ -308,7 +439,7 @@ export function DeployModal({ isOpen, onClose }: DeployModalProps) {
   if (!isOpen) return null;
 
   interface TabItem {
-    id: 'quick' | 'manual' | 'compose' | 'preflight' | 'cloud-push' | 'files' | 'vps';
+    id: 'quick' | 'manual' | 'compose' | 'preflight' | 'cloud-push' | 'suite' | 'files' | 'vps';
     label: string;
     tag: string;
     icon: React.ComponentType<{ className?: string }>;
@@ -343,14 +474,20 @@ export function DeployModal({ isOpen, onClose }: DeployModalProps) {
     },
     {
       id: 'cloud-push',
-      label: isTr ? 'XIVIZLEY OS' : isPt ? 'XIVIZLEY OS' : 'XIVIZLEY OS',
+      label: isTr ? 'XIVIZLEY Agent' : isPt ? 'XIVIZLEY Agent' : 'XIVIZLEY Agent',
       tag: '[AGENT]',
       icon: Activity,
     },
     {
+      id: 'suite',
+      label: 'XIVIZLEY Space (Suite)',
+      tag: '[SUITE-SYNC]',
+      icon: Cloud,
+    },
+    {
       id: 'vps',
-      label: isTr ? 'Önerilen VDS' : isPt ? 'VDS Recomendados' : 'VDS Specs',
-      tag: '[VDS-INFRA]',
+      label: isTr ? 'Donanım & VDS Radarı' : isPt ? 'Radar de Hardware & VDS' : 'Hardware & VDS Radar',
+      tag: '[VDS-RADAR]',
       icon: Server,
     },
     {
@@ -381,7 +518,7 @@ export function DeployModal({ isOpen, onClose }: DeployModalProps) {
                 className="text-base font-semibold text-[#F5F3FF] flex items-center gap-2"
                 style={{ fontFamily: 'var(--font-serif, Georgia, serif)' }}
               >
-                {isTr ? 'VDS Akıllı Dağıtım Motoru' : isPt ? 'Motor de Implantação VDS Inteligente' : 'Smart VDS Deployment Engine'}
+                {isTr ? 'XIVIZLEY Engine — VDS Dağıtım Motoru' : isPt ? 'XIVIZLEY Engine — Motor de Implantação VDS' : 'XIVIZLEY Engine — VDS Deployment Engine'}
                 <span className="rounded-[2px] bg-[#090514] border border-[#2B1A42] px-1.5 py-0.5 text-[9px] font-mono font-bold text-[#C084FC]">
                   [P3-READY]
                 </span>
@@ -433,31 +570,33 @@ export function DeployModal({ isOpen, onClose }: DeployModalProps) {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <a
-                  href="https://www.oweb.net.tr/aff.php?aff=975"
-                  target="_blank"
-                  rel="sponsored noopener noreferrer"
-                  className="flex items-center gap-1.5 rounded-[2px] border border-[#2B1A42] bg-[#090514] hover:bg-[#1E1235] hover:border-[#8B5CF6] px-3 py-1.5 text-xs font-mono font-semibold text-[#C4B5FD] transition-all active:scale-95"
-                  title="OWEB TR Cloud 10 Gbps VDS"
-                >
-                  <Activity className="h-3 w-3 text-[#C084FC]" />
-                  <span>OWEB (10 Gbps)</span>
-                  <ExternalLink className="h-3 w-3 text-[#8B7D9E]" />
-                </a>
+              {!isCommercialAdsDisabled() && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href="https://www.oweb.net.tr/aff.php?aff=975"
+                    target="_blank"
+                    rel="sponsored noopener noreferrer"
+                    className="flex items-center gap-1.5 rounded-[2px] border border-[#2B1A42] bg-[#090514] hover:bg-[#1E1235] hover:border-[#8B5CF6] px-3 py-1.5 text-xs font-mono font-semibold text-[#C4B5FD] transition-all active:scale-95"
+                    title="OWEB TR Cloud 10 Gbps VDS"
+                  >
+                    <Activity className="h-3 w-3 text-[#C084FC]" />
+                    <span>OWEB (10 Gbps)</span>
+                    <ExternalLink className="h-3 w-3 text-[#8B7D9E]" />
+                  </a>
 
-                <a
-                  href={recommendedPlan?.purchaseUrl || "https://www.hosting.com.tr/aff.php?aff=1702"}
-                  target="_blank"
-                  rel="sponsored noopener noreferrer"
-                  className="flex items-center gap-1.5 rounded-[2px] bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-3 py-1.5 text-xs font-mono font-bold transition-all shadow-[0_0_12px_rgba(139,92,246,0.25)] active:scale-95"
-                  title="Hosting.com.tr VDS Ultra"
-                >
-                  <Cpu className="h-3 w-3" />
-                  <span>Hosting.com.tr</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              </div>
+                  <a
+                    href={recommendedPlan?.purchaseUrl || "https://www.hosting.com.tr/aff.php?aff=1702"}
+                    target="_blank"
+                    rel="sponsored noopener noreferrer"
+                    className="flex items-center gap-1.5 rounded-[2px] bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-3 py-1.5 text-xs font-mono font-bold transition-all shadow-[0_0_12px_rgba(139,92,246,0.25)] active:scale-95"
+                    title="Hosting.com.tr VDS Ultra"
+                  >
+                    <Cpu className="h-3 w-3" />
+                    <span>Hosting.com.tr</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -543,7 +682,13 @@ export function DeployModal({ isOpen, onClose }: DeployModalProps) {
                       type="text"
                       value={radarIp}
                       onChange={(e) => setRadarIp(e.target.value)}
-                      placeholder="203.0.113.1"
+                      placeholder={
+                        isTr
+                          ? 'örn: 192.168.1.100 veya sunucu.com'
+                          : isPt
+                          ? 'ex.: 192.168.1.100 ou servidor.com'
+                          : 'e.g. 192.168.1.100 or server.com'
+                      }
                       className="w-full rounded-[2px] border border-[#2B1A42] bg-[#120A21] px-3 py-1.5 text-xs font-mono text-[#F5F3FF] placeholder-[#8B7D9E] focus:outline-none focus:border-[#8B5CF6]"
                     />
                   </div>
@@ -594,7 +739,7 @@ export function DeployModal({ isOpen, onClose }: DeployModalProps) {
                         <span className="text-[#C4B5FD] truncate">{radarResult.location}</span>
                       </div>
                       <div className="text-[10px] text-[#8B7D9E]">
-                        Hedef: {radarIp.trim() || '203.0.113.1'}:{radarSshPort.trim() || '22'}
+                        Hedef: {radarIp.trim() || 'localhost'}:{radarSshPort.trim() || '22'}
                       </div>
                     </div>
 
@@ -622,10 +767,13 @@ export function DeployModal({ isOpen, onClose }: DeployModalProps) {
                     <span>{isTr ? '[SSH-1CLICK] Tek Satır Dağıtım Komutu' : isPt ? '[SSH-1CLICK] Comando de Linha Única' : '[SSH-1CLICK] One-Line Deploy Command'}</span>
                   </div>
                   <button
+                    disabled={nodes.length === 0}
                     onClick={() => handleCopy(curlCommand, 'curl')}
-                    className="flex items-center gap-1.5 rounded-[2px] bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-3 py-1.5 text-xs font-mono font-bold transition-all shadow-[0_0_12px_rgba(139,92,246,0.3)] active:scale-95 shrink-0"
+                    className={`flex items-center gap-1.5 rounded-[2px] ${nodes.length === 0 ? 'bg-[#120A21] text-[#8B7D9E] border border-[#2B1A42] cursor-not-allowed opacity-60' : 'bg-[#8B5CF6] hover:bg-[#7C3AED] text-white shadow-[0_0_12px_rgba(139,92,246,0.3)] active:scale-95 cursor-pointer'} px-3 py-1.5 text-xs font-mono font-bold transition-all shrink-0`}
                   >
-                    {copiedKey === 'curl' ? (
+                    {nodes.length === 0 ? (
+                      <span>{isTr ? 'Önce Modül Ekleyin' : 'Add Modules First'}</span>
+                    ) : copiedKey === 'curl' ? (
                       <>
                         <Check className="h-3.5 w-3.5 text-emerald-400" />
                         <span className="text-emerald-300">{isTr ? 'Kopyalandı' : isPt ? 'Copiado' : 'Copied'}</span>
@@ -640,8 +788,69 @@ export function DeployModal({ isOpen, onClose }: DeployModalProps) {
                 </div>
 
                 <pre className="overflow-x-auto rounded-[2px] border border-[#2B1A42] bg-[#090514] p-3.5 text-xs font-mono text-[#C4B5FD] scrollbar-thin scrollbar-thumb-[#2B1A42]">
-                  <code>{curlCommand}</code>
+                  <code>{curlCommand || (isTr ? '# [BILGI] Tuvalde henüz servis modülü yok. Sol menüden servis ekleyin.' : '# [INFO] No services on canvas. Add services from the left sidebar.')}</code>
                 </pre>
+
+                {nodes.length === 0 && (
+                  <div className="mt-2.5 p-3 rounded-[2px] bg-[#120A21] border border-[#8B5CF6]/40 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+                    <span className="text-xs font-mono text-[#F5F3FF]">
+                      {isTr ? 'Tuvaliniz boş. Test etmek için hazır başlangıç paketini yükleyin:' : 'Canvas is empty. Load a starter stack to test:'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const store = useArchitectStore.getState();
+                        store.addModule('nginx-proxy-manager', { x: 100, y: 140 });
+                        store.addModule('vaultwarden', { x: 420, y: 140 });
+                      }}
+                      className="rounded-[2px] bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-3 py-1.5 text-xs font-mono font-bold transition-all shadow-[0_0_12px_rgba(139,92,246,0.3)] shrink-0 cursor-pointer"
+                    >
+                      {isTr ? '+ Örnek Mimari Yükle (Nginx + Vaultwarden)' : '+ Load Starter (Nginx + Vaultwarden)'}
+                    </button>
+                  </div>
+                )}
+
+                {/* Hard Technical Proof & Transparency Actions */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#2B1A42]/70 text-xs font-mono">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {rawScriptUrl && (
+                      <a
+                        href={rawScriptUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#120A21] hover:bg-[#1E1235] text-[#C084FC] hover:text-[#F5F3FF] border border-[#2B1A42] hover:border-[#8B5CF6] px-2.5 py-1 text-[11px] font-mono transition-all"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5 text-[#A78BFA]" />
+                        <span>{isTr ? '🔍 Betiği İncele (Raw Script)' : '🔍 Inspect Raw Script'}</span>
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('compose')}
+                      className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#120A21] hover:bg-[#1E1235] text-[#A19BAF] hover:text-[#F5F3FF] border border-[#2B1A42] hover:border-[#8B5CF6] px-2.5 py-1 text-[11px] font-mono transition-all cursor-pointer"
+                    >
+                      <Layers className="h-3.5 w-3.5 text-[#8B7D9E]" />
+                      <span>{isTr ? '📋 Saf docker-compose.yml Kullan' : '📋 Use Pure docker-compose.yml'}</span>
+                    </button>
+                  </div>
+                  <span className="text-[10px] text-emerald-400 font-mono flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-[1px] bg-emerald-400 animate-pulse" />
+                    {isTr ? 'SHA-256 Doğrulanabilir Dağıtım' : 'SHA-256 Verifiable Script'}
+                  </span>
+                </div>
+
+                {/* Hard Proof Trust & Zero-Telemetry Banner */}
+                <div className="mt-2.5 p-3 rounded-[2px] bg-[#090514] border border-[#2B1A42] flex items-start gap-3">
+                  <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <div className="text-[11px] font-mono text-[#8B7D9E] leading-relaxed">
+                    <span className="text-[#F5F3FF] font-semibold block mb-0.5">
+                      {isTr ? 'Sıfır Telemetri & Tam Bağımsızlık Güvencesi' : 'Zero Telemetry & Full Independence Guarantee'}
+                    </span>
+                    {isTr
+                      ? 'Bu betik sunucunuza yalnızca resmi Docker motorunu ve sizin tuvalde belirlediğiniz standart açık kaynak konteynerleri kurar. Arka kapı, kapalı ikili (binary) veya telemetri içermez. %100 açık kaynak (MIT).'
+                      : 'This script only installs the official Docker engine and the open-source containers you selected. Contains zero closed binaries, backdoors, or telemetry. 100% open source (MIT).'}
+                  </div>
+                </div>
               </div>
 
               {/* Inspect Before Run Option - Honest Multi-Step Workflow */}
@@ -758,7 +967,7 @@ export function DeployModal({ isOpen, onClose }: DeployModalProps) {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
                   <div className="flex items-center gap-2 text-xs font-mono text-[#C084FC] font-semibold">
                     <span className="flex h-2 w-2 rounded-[1px] bg-[#A855F7] animate-pulse" />
-                    <span>{isTr ? '[CLI-TUI] Terminalden İnteraktif Kurulum Motoru' : '[CLI-TUI] Interactive Terminal Engine'}</span>
+                    <span>{isTr ? '[XIVIZLEY ENGINE] Terminalden İnteraktif Kurulum Motoru' : '[XIVIZLEY ENGINE] Interactive Terminal Engine'}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <button
@@ -876,88 +1085,90 @@ export function DeployModal({ isOpen, onClose }: DeployModalProps) {
               </div>
 
               {/* VDS Affiliate Showcase */}
-              <div className="rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-4 font-mono space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#F5F3FF] flex items-center gap-1.5">
-                    <Server className="h-3.5 w-3.5 text-[#C084FC]" />
-                    <span>[VDS-PARTNERS] {isTr ? 'Henüz bir Linux VDS sunucun yok mu?' : isPt ? 'Ainda não tem um servidor VDS Linux?' : "Don't have a Linux VDS server yet?"}</span>
-                  </span>
-                  <span className="text-[10px] font-mono text-[#8B7D9E] flex items-center gap-1.5">
-                    <span className="h-1.5 w-1.5 rounded-[2px] bg-emerald-400 animate-pulse" />
-                    [READY-FOR-DEPLOY]
-                  </span>
-                </div>
+              {!isCommercialAdsDisabled() && (
+                <div className="rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-4 font-mono space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#F5F3FF] flex items-center gap-1.5">
+                      <Server className="h-3.5 w-3.5 text-[#C084FC]" />
+                      <span>[VDS-PARTNERS] {isTr ? 'Henüz bir Linux VDS sunucun yok mu?' : isPt ? 'Ainda não tem um servidor VDS Linux?' : "Don't have a Linux VDS server yet?"}</span>
+                    </span>
+                    <span className="text-[10px] font-mono text-[#8B7D9E] flex items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 rounded-[2px] bg-emerald-400 animate-pulse" />
+                      [READY-FOR-DEPLOY]
+                    </span>
+                  </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* OWEB Option */}
-                  <a
-                    href="https://www.oweb.net.tr/aff.php?aff=975"
-                    target="_blank"
-                    rel="sponsored noopener noreferrer"
-                    className="group flex flex-col justify-between rounded-[2px] border border-[#2B1A42] bg-[#090514] p-3 hover:border-[#8B5CF6] hover:bg-[#120A21] transition-all"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-xs font-bold text-[#C4B5FD] flex items-center gap-1.5">
-                          OWEB (TR Cloud)
-                        </span>
-                        <span className="rounded-[2px] bg-[#120A21] border border-[#2B1A42] px-1.5 py-0.2 text-[9px] font-bold text-[#C084FC]">
-                          [10-GBPS-NVME]
-                        </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* OWEB Option */}
+                    <a
+                      href="https://www.oweb.net.tr/aff.php?aff=975"
+                      target="_blank"
+                      rel="sponsored noopener noreferrer"
+                      className="group flex flex-col justify-between rounded-[2px] border border-[#2B1A42] bg-[#090514] p-3 hover:border-[#8B5CF6] hover:bg-[#120A21] transition-all"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-xs font-bold text-[#C4B5FD] flex items-center gap-1.5">
+                            OWEB (TR Cloud)
+                          </span>
+                          <span className="rounded-[2px] bg-[#120A21] border border-[#2B1A42] px-1.5 py-0.2 text-[9px] font-bold text-[#C084FC]">
+                            [10-GBPS-NVME]
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#8B7D9E] leading-snug">
+                          {isTr
+                            ? 'Türkiye lokasyon, ultra düşük gecikme ve Datacenter NVMe disk. XIVIZLEY için tam optimize.'
+                            : isPt
+                            ? 'Localização Turquia, ping ultra baixo e armazenamento Datacenter NVMe. Otimizado para XIVIZLEY.'
+                            : 'Turkey location, ultra-low ping and Datacenter NVMe storage. Fully optimized for XIVIZLEY.'}
+                        </p>
                       </div>
-                      <p className="text-[11px] text-[#8B7D9E] leading-snug">
-                        {isTr
-                          ? 'Türkiye lokasyon, ultra düşük gecikme ve Datacenter NVMe disk. XIVIZLEY için tam optimize.'
-                          : isPt
-                          ? 'Localização Turquia, ping ultra baixo e armazenamento Datacenter NVMe. Otimizado para XIVIZLEY.'
-                          : 'Turkey location, ultra-low ping and Datacenter NVMe storage. Fully optimized for XIVIZLEY.'}
-                      </p>
-                    </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-[#2B1A42] pt-2 text-[11px] font-semibold text-[#C084FC] group-hover:text-[#F5F3FF]">
-                      <span>{isTr ? '[VDS PAKETLERİ] →' : isPt ? '[VER PLANOS VDS] →' : '[VIEW VDS PLANS] →'}</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </div>
-                  </a>
-
-                  {/* Hosting.com.tr Option */}
-                  <a
-                    href="https://www.hosting.com.tr/aff.php?aff=1702"
-                    target="_blank"
-                    rel="sponsored noopener noreferrer"
-                    className="group flex flex-col justify-between rounded-[2px] border border-[#2B1A42] bg-[#090514] p-3 hover:border-[#8B5CF6] hover:bg-[#120A21] transition-all"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-xs font-bold text-[#C4B5FD] flex items-center gap-1.5">
-                          Hosting.com.tr
-                        </span>
-                        <span className="rounded-[2px] bg-[#120A21] border border-[#2B1A42] px-1.5 py-0.2 text-[9px] font-bold text-[#C084FC]">
-                          [VDS-ULTRA]
-                        </span>
+                      <div className="mt-3 flex items-center justify-between border-t border-[#2B1A42] pt-2 text-[11px] font-semibold text-[#C084FC] group-hover:text-[#F5F3FF]">
+                        <span>{isTr ? '[VDS PAKETLERİ] →' : isPt ? '[VER PLANOS VDS] →' : '[VIEW VDS PLANS] →'}</span>
+                        <ExternalLink className="h-3 w-3" />
                       </div>
-                      <p className="text-[11px] text-[#8B7D9E] leading-snug">
-                        {isTr
-                          ? 'Yüksek frekanslı CPU, %99.9 Uptime garantisi ve kurumsal yedekleme desteği.'
-                          : isPt
-                          ? 'CPU de alta frequência, garantia de 99.9% de Uptime e backups corporativos.'
-                          : 'High-frequency CPU, 99.9% Uptime guarantee, and enterprise backups.'}
-                      </p>
-                    </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-[#2B1A42] pt-2 text-[11px] font-semibold text-[#C084FC] group-hover:text-[#F5F3FF]">
-                      <span>{isTr ? '[VDS ULTRA İNCELE] →' : isPt ? '[OBTER VDS ULTRA] →' : '[GET VDS ULTRA] →'}</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </div>
-                  </a>
-                </div>
+                    </a>
 
-                <p className="text-[10px] text-[#8B7D9E] text-center">
-                  {isTr
-                    ? '* Sunucunuzu açtıktan sonra e-postanıza gelen IP adresiyle yukarıdaki tek satır komutu çalıştırmanız yeterlidir.'
-                    : isPt
-                    ? '* Após criar o servidor, basta executar o comando acima usando o endereço IP enviado por e-mail.'
-                    : '* After launching your server, just run the single-line command above using your server IP address.'}
-                </p>
-              </div>
+                    {/* Hosting.com.tr Option */}
+                    <a
+                      href="https://www.hosting.com.tr/aff.php?aff=1702"
+                      target="_blank"
+                      rel="sponsored noopener noreferrer"
+                      className="group flex flex-col justify-between rounded-[2px] border border-[#2B1A42] bg-[#090514] p-3 hover:border-[#8B5CF6] hover:bg-[#120A21] transition-all"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-xs font-bold text-[#C4B5FD] flex items-center gap-1.5">
+                            Hosting.com.tr
+                          </span>
+                          <span className="rounded-[2px] bg-[#120A21] border border-[#2B1A42] px-1.5 py-0.2 text-[9px] font-bold text-[#C084FC]">
+                            [VDS-ULTRA]
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#8B7D9E] leading-snug">
+                          {isTr
+                            ? 'Yüksek frekanslı CPU, %99.9 Uptime garantisi ve kurumsal yedekleme desteği.'
+                            : isPt
+                            ? 'CPU de alta frequência, garantia de 99.9% de Uptime e backups corporativos.'
+                            : 'High-frequency CPU, 99.9% Uptime guarantee, and enterprise backups.'}
+                        </p>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between border-t border-[#2B1A42] pt-2 text-[11px] font-semibold text-[#C084FC] group-hover:text-[#F5F3FF]">
+                        <span>{isTr ? '[VDS ULTRA İNCELE] →' : isPt ? '[OBTER VDS ULTRA] →' : '[GET VDS ULTRA] →'}</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </div>
+                    </a>
+                  </div>
+
+                  <p className="text-[10px] text-[#8B7D9E] text-center">
+                    {isTr
+                      ? '* Sunucunuzu açtıktan sonra e-postanıza gelen IP adresiyle yukarıdaki tek satır komutu çalıştırmanız yeterlidir.'
+                      : isPt
+                      ? '* Após criar o servidor, basta executar o comando acima usando o endereço IP enviado por e-mail.'
+                      : '* After launching your server, just run the single-line command above using your server IP address.'}
+                  </p>
+                </div>
+              )}
 
               {/* Durum Monitoring CLI Utility Note */}
               <div className="rounded-[2px] border border-[#2B1A42] bg-[#090514] p-3 text-[11px] text-[#8B7D9E] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1275,10 +1486,10 @@ sudo ./deploy.sh --yes`}
                 <Activity className="h-4 w-4 text-[#C084FC]" />
                 <span>
                   {isTr
-                    ? 'XIVIZLEY OS Ajanı ile kod kopyalamadan doğrudan sunucunuza dağıtım yapın:'
+                    ? 'XIVIZLEY Agent ile kod kopyalamadan doğrudan sunucunuza dağıtım yapın:'
                     : isPt
-                    ? 'Faça deploy direto no servidor com o Agente XIVIZLEY OS sem copiar código:'
-                    : 'Deploy directly to your server with XIVIZLEY OS Agent without copying code:'}
+                    ? 'Faça deploy direto no servidor com o Agente XIVIZLEY sem copiar código:'
+                    : 'Deploy directly to your server with XIVIZLEY Agent without copying code:'}
                 </span>
               </div>
 
@@ -1286,7 +1497,7 @@ sudo ./deploy.sh --yes`}
                 <div className="space-y-3">
                   <div>
                     <label className="text-xs font-semibold text-[#A19BAF] block mb-1.5">
-                      {isTr ? '[AGENT-URL] Sunucunuzdaki XIVIZLEY OS Ajan Adresi:' : isPt ? '[AGENT-URL] Endereço do Agente XIVIZLEY OS no Servidor:' : '[AGENT-URL] XIVIZLEY OS Agent URL on Server:'}
+                      {isTr ? '[AGENT-URL] Sunucunuzdaki XIVIZLEY Agent Adresi:' : isPt ? '[AGENT-URL] Endereço do Agente XIVIZLEY no Servidor:' : '[AGENT-URL] XIVIZLEY Agent URL on Server:'}
                     </label>
                     <input
                       type="text"
@@ -1338,10 +1549,10 @@ sudo ./deploy.sh --yes`}
                           setPushStatus('error');
                           setPushMessage(
                             isTr
-                              ? 'Bağlantı hatası: Sunucunuzda XIVIZLEY OS ajanının (Port 8050) çalıştığından ve tokenın doğruluğundan emin olun.'
+                              ? 'Bağlantı hatası: Sunucunuzda XIVIZLEY Agent (Port 8050) çalışıyor mu ve token doğru mu?'
                               : isPt
-                              ? 'Erro de conexão: Verifique se o agente XIVIZLEY OS (Porta 8050) está ativo e o token está correto.'
-                              : 'Connection error: Ensure XIVIZLEY OS agent (Port 8050) is running on your server and the token is valid.'
+                              ? 'Erro de conexão: Verifique se o agente XIVIZLEY (Porta 8050) está ativo e o token está correto.'
+                              : 'Connection error: Ensure XIVIZLEY Agent (Port 8050) is running on your server and the token is valid.'
                           );
                         }
                       }}
@@ -1379,10 +1590,10 @@ sudo ./deploy.sh --yes`}
               <div className="rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-4 space-y-2 text-xs">
                 <p className="font-semibold text-[#F5F3FF]">
                   {isTr
-                    ? '[SETUP-AGENT] Sunucunuzda henüz XIVIZLEY OS ajanı kurulu değil mi?'
+                    ? '[SETUP-AGENT] Sunucunuzda henüz XIVIZLEY Agent kurulu değil mi?'
                     : isPt
-                    ? '[SETUP-AGENT] O agente XIVIZLEY OS ainda não está instalado no servidor?'
-                    : '[SETUP-AGENT] XIVIZLEY OS agent not installed on your server yet?'}
+                    ? '[SETUP-AGENT] O agente XIVIZLEY ainda não está instalado no servidor?'
+                    : '[SETUP-AGENT] XIVIZLEY Agent not installed on your server yet?'}
                 </p>
                 <p className="text-[11px] text-[#8B7D9E]">
                   {isTr
@@ -1402,131 +1613,545 @@ sudo ./deploy.sh --yes`}
                 </div>
               </div>
             </div>
+          ) : activeTab === 'suite' ? (
+            <div className="space-y-4">
+              <div className="rounded-[2px] border border-[#2B1A42] bg-[#06030D] p-4 shadow-xl">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#2B1A42]">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-7 w-7 items-center justify-center rounded-[2px] bg-[#120A21] border border-[#2B1A42] text-[#C084FC]">
+                      <Cloud className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-xs font-mono font-bold text-[#F5F3FF]">
+                          {isTr ? 'XIVIZLEY Space (Suite) — Canlı Homelab Senkronizasyonu' : 'XIVIZLEY Space (Suite) — Live Homelab Sync'}
+                        </h4>
+                        <span className="rounded-[2px] bg-emerald-950/60 border border-emerald-500/40 px-1.5 py-0.5 text-[9px] font-mono text-emerald-300">
+                          [ECOSYSTEM-BRIDGE]
+                        </span>
+                      </div>
+                      <p className="text-[10px] font-mono text-[#8B7D9E] mt-0.5">
+                        {isTr
+                          ? 'Görsel tuvaldeki mimariyi doğrudan kendi barındırdığınız XIVIZLEY Suite / Space sunucunuza aktarın.'
+                          : 'Dispatch canvas architecture directly to your self-hosted XIVIZLEY Suite / Space instance.'}
+                      </p>
+                    </div>
+                  </div>
+                  <a
+                    href="https://suite.xivizley.com.tr"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 rounded-[2px] border border-[#8B5CF6]/40 bg-[#1E1235] hover:bg-[#2B1A42] px-3 py-1 text-xs font-mono text-[#C084FC] transition-colors self-start sm:self-auto shrink-0"
+                  >
+                    <span>{isTr ? 'Suite Hub Aç' : 'Open Suite Hub'}</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+
+                <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Step 1: Suite Installation */}
+                  <div className="rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-mono font-semibold text-[#F5F3FF] flex items-center gap-1.5">
+                        <Terminal className="h-3.5 w-3.5 text-[#C084FC]" />
+                        {isTr ? '1. Sunucuda Suite Kurulu Değilse' : '1. If Suite is Not Yet Installed'}
+                      </span>
+                      <span className="text-[9px] font-mono text-[#8B7D9E]">{isTr ? 'Tek Satır Kurulum' : '1-Line Setup'}</span>
+                    </div>
+                    <p className="text-[10px] text-[#A19BAF] leading-relaxed">
+                      {isTr
+                        ? 'Nextcloud Hub standartlarında kişisel bulut, parola kasası ve izleme merkezi kurar:'
+                        : 'Installs Nextcloud Hub standard personal cloud, vault, and monitoring:'}
+                    </p>
+                    <div className="rounded-[2px] bg-[#06030D] border border-[#2B1A42] p-2 font-mono text-[10px] text-[#C4B5FD] flex items-center justify-between">
+                      <code className="truncate">curl -fsSL https://xivizley.com.tr/suite/install | bash</code>
+                      <button
+                        onClick={() => handleCopy('curl -fsSL https://xivizley.com.tr/suite/install | bash', 'suiteInstall')}
+                        className="ml-2 rounded-[2px] border border-[#2B1A42] bg-[#120A21] px-2 py-0.5 text-[9px] text-[#C084FC] hover:bg-[#1E1235]"
+                      >
+                        {copiedKey === 'suiteInstall' ? '[OK]' : '[COPY]'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Step 2: Stack Blueprint Payload */}
+                  <div className="rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-mono font-semibold text-[#F5F3FF] flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+                        {isTr ? '2. Tuval Mimarisini Suite\'e Aktar' : '2. Deploy Canvas into Suite'}
+                      </span>
+                      <span className="rounded-[2px] bg-[#06030D] border border-[#2B1A42] px-1.5 py-0.2 text-[9px] font-mono text-emerald-400">
+                        {nodes.length} {isTr ? 'Servis' : 'Services'}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-[#A19BAF] leading-relaxed">
+                      {isTr
+                        ? 'Suite OpsCenter Terminal / Compose yöneticisi bu mimariyi tek tıkla doğrudan içe aktarabilir.'
+                        : 'Suite OpsCenter Terminal / Compose engine imports this architecture instantly.'}
+                    </p>
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        onClick={() => handleCopy(dockerCompose, 'suiteCompose')}
+                        className="flex-1 flex items-center justify-center gap-1.5 rounded-[2px] bg-[#8B5CF6] hover:bg-[#7C3AED] text-white py-1.5 text-[11px] font-mono font-bold transition-all shadow-[0_0_12px_rgba(139,92,246,0.25)]"
+                      >
+                        <Copy className="h-3 w-3" />
+                        <span>{copiedKey === 'suiteCompose' ? (isTr ? 'Kopyalandı!' : 'Copied!') : (isTr ? 'Compose Metnini Kopyala' : 'Copy Compose')}</span>
+                      </button>
+                      <a
+                        href="/suite"
+                        className="flex items-center gap-1 rounded-[2px] border border-[#2B1A42] bg-[#090514] hover:bg-[#1E1235] px-2.5 py-1.5 text-[11px] font-mono text-[#C4B5FD] transition-colors"
+                      >
+                        <span>{isTr ? 'Detay' : 'Info'}</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </a>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Compatibility Highlights */}
+                <div className="mt-4 pt-3 border-t border-[#2B1A42] grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px] font-mono">
+                  <div className="flex items-center gap-2 text-[#C4B5FD]">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                    <span>Caddy Otomatik WAF & SSL Koruması</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[#C4B5FD]">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                    <span>Sentinel Canlı Telemetri & Gözcü</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[#C4B5FD]">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                    <span>Pass Kasa Master Key Şifreleme</span>
+                  </div>
+                </div>
+              </div>
+            </div>
           ) : activeTab === 'vps' ? (
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-xs text-[#F5F3FF]">
-                <Server className="h-4 w-4 text-[#C084FC]" />
-                <span>
-                  {isTr
-                    ? 'XIVIZLEY için resmi olarak önerilen ve optimize edilen altyapı:'
-                    : isPt
-                    ? 'Infraestrutura oficialmente recomendada e otimizada para o XIVIZLEY:'
-                    : 'Officially recommended and optimized infrastructure for XIVIZLEY:'}
-                </span>
-              </div>
-
-              {/* OWEB Card */}
-              <div className="rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-5 space-y-4">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-[2px] bg-[#090514] border border-[#2B1A42] text-[#C084FC]">
-                      <Activity className="h-5 w-5" />
+              {/* Radar Title & Meta Banner */}
+              <div className="rounded-[2px] border border-[#2B1A42] bg-[#06030D] p-4 shadow-xl">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#2B1A42]">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-7 w-7 items-center justify-center rounded-[2px] bg-[#120A21] border border-[#2B1A42] text-[#C084FC]">
+                      <Gauge className="h-4 w-4" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <h4 className="text-sm font-bold text-[#F5F3FF]">OWEB (VERİUP Bulut)</h4>
-                        <span className="rounded-[2px] bg-[#090514] border border-[#2B1A42] px-2 py-0.5 text-[10px] font-bold text-[#C084FC]">
-                          [OFFICIAL-INFRA-SPONSOR]
+                        <h4 className="text-xs font-mono font-bold text-[#F5F3FF]">
+                          {isTr ? 'Canlı Donanım & Bulut Maliyet Hesaplayıcısı' : isPt ? 'Calculadora Dinâmica de Hardware e Nuvem' : 'Dynamic Hardware & Cloud Sizing Radar'}
+                        </h4>
+                        <span className="rounded-[2px] bg-[#120A21] border border-[#2B1A42] px-1.5 py-0.5 text-[9px] font-mono text-[#C084FC]">
+                          [DIN EN 61082-1 SPEC]
                         </span>
                       </div>
-                      <p className="text-xs text-[#8B7D9E] mt-0.5">
+                      <p className="text-[10px] text-[#8B7D9E] font-mono mt-0.5">
                         {isTr
-                          ? 'Türkiye Lokasyon • Yüksek Hızlı NVMe SSD • 10 Gbps Port'
+                          ? `Tuvaldeki ${sizingAnalysis.containerCount} aktif servisin toplam RAM, CPU ve NVMe tüketimini analiz eder; OWEB TR Cloud ve Hosting.com.tr altyapı paketleriyle eşleştirir.`
                           : isPt
-                          ? 'Localização Turquia • SSD NVMe de Alta Velocidade • Porta 10 Gbps'
-                          : 'Turkey Location • High-Speed NVMe SSD • 10 Gbps Port'}
+                          ? `Analisa o consumo de RAM, CPU e NVMe dos ${sizingAnalysis.containerCount} serviços ativos no canvas e mapeia com os planos de nuvem recomendados.`
+                          : `Calculates aggregate RAM, CPU, and NVMe footprint across ${sizingAnalysis.containerCount} active services and maps directly to verified cloud tiers.`}
                       </p>
                     </div>
                   </div>
-
-                  <a
-                    href="https://www.oweb.net.tr/aff.php?aff=975"
-                    target="_blank"
-                    rel="sponsored noopener noreferrer"
-                    className="flex items-center gap-2 rounded-[2px] bg-[#8B5CF6] hover:bg-[#7C3AED] px-4 py-2 text-xs font-mono font-bold text-white transition-all shadow-[0_0_12px_rgba(139,92,246,0.3)] active:scale-95 shrink-0"
-                  >
-                    <span>{isTr ? 'OWEB TR Cloud VDS İncele' : isPt ? 'Ver VDS OWEB TR Cloud' : 'Explore OWEB TR Cloud VDS'}</span>
-                    <ExternalLink className="h-4 w-4" />
-                  </a>
+                  <div className="flex items-center gap-2 font-mono text-[10px]">
+                    <span className="rounded-[2px] bg-emerald-950/60 border border-emerald-500/40 text-emerald-400 px-2 py-0.5 flex items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 rounded-[2px] bg-emerald-400 animate-pulse" />
+                      {isTr ? 'CANLI RADAR AKTİF' : 'LIVE SIZING ACTIVE'}
+                    </span>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-[#2B1A42] text-xs">
-                  <div className="flex items-center gap-2 text-[#A19BAF]">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                    <span>{isTr ? 'XIVIZLEY için 1-Tık Kurulum Desteği' : '1-Click Deploy Support for XIVIZLEY'}</span>
+                {/* 4-Metric Hardware Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3">
+                  {/* Total RAM */}
+                  <div className="rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-3">
+                    <div className="flex items-center justify-between text-[#8B7D9E] mb-1">
+                      <span className="text-[10px] uppercase font-mono">{isTr ? 'Toplam Asgari RAM' : 'Min Required RAM'}</span>
+                      <Activity className="h-3.5 w-3.5 text-[#C084FC]" />
+                    </div>
+                    <div className="text-base font-mono font-bold text-[#F5F3FF]">
+                      ~{sizingAnalysis.totalRamGB} <span className="text-xs font-normal text-[#C4B5FD]">GB</span>
+                    </div>
+                    <div className="text-[10px] font-mono text-[#8B7D9E] mt-1 flex items-center justify-between">
+                      <span>{isTr ? 'Önerilen VDS:' : 'Recommended:'}</span>
+                      <span className="text-emerald-400 font-bold">{sizingAnalysis.recommendedOweb?.minRamGB || 4} GB+</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 text-[#A19BAF]">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                    <span>{isTr ? 'Düşük Gecikmeli Türkiye Ağı' : 'Low-Latency High-Speed Network'}</span>
+
+                  {/* Total vCPU */}
+                  <div className="rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-3">
+                    <div className="flex items-center justify-between text-[#8B7D9E] mb-1">
+                      <span className="text-[10px] uppercase font-mono">{isTr ? 'Hesaplanan vCPU' : 'Calculated vCPU'}</span>
+                      <Cpu className="h-3.5 w-3.5 text-[#C084FC]" />
+                    </div>
+                    <div className="text-base font-mono font-bold text-[#F5F3FF]">
+                      {sizingAnalysis.totalCpuCores} <span className="text-xs font-normal text-[#C4B5FD]">Core</span>
+                    </div>
+                    <div className="text-[10px] font-mono text-[#8B7D9E] mt-1 flex items-center justify-between">
+                      <span>{isTr ? 'İşlemci Türü:' : 'Arch:'}</span>
+                      <span className="text-[#C4B5FD] font-semibold">KVM High-Clock</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 text-[#A19BAF]">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                    <span>{isTr ? 'Gelişmiş Kernel & Port Optimizasyonu' : 'Optimized Kernel & Port Routing'}</span>
+
+                  {/* Total NVMe */}
+                  <div className="rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-3">
+                    <div className="flex items-center justify-between text-[#8B7D9E] mb-1">
+                      <span className="text-[10px] uppercase font-mono">{isTr ? 'NVMe Depolama' : 'NVMe Storage'}</span>
+                      <HardDrive className="h-3.5 w-3.5 text-[#C084FC]" />
+                    </div>
+                    <div className="text-base font-mono font-bold text-[#F5F3FF]">
+                      {sizingAnalysis.totalDiskGB} <span className="text-xs font-normal text-[#C4B5FD]">GB</span>
+                    </div>
+                    <div className="text-[10px] font-mono text-[#8B7D9E] mt-1 flex items-center justify-between">
+                      <span>{isTr ? 'Disk Türü:' : 'Disk Type:'}</span>
+                      <span className="text-emerald-400 font-semibold">Gen4 NVMe IOPS</span>
+                    </div>
                   </div>
+
+                  {/* Network Port */}
+                  <div className="rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-3">
+                    <div className="flex items-center justify-between text-[#8B7D9E] mb-1">
+                      <span className="text-[10px] uppercase font-mono">{isTr ? 'Ağ Port Hızı' : 'Network Port'}</span>
+                      <Zap className="h-3.5 w-3.5 text-[#C084FC]" />
+                    </div>
+                    <div className="text-base font-mono font-bold text-[#F5F3FF]">
+                      10 <span className="text-xs font-normal text-[#C4B5FD]">Gbit/s</span>
+                    </div>
+                    <div className="text-[10px] font-mono text-[#8B7D9E] mt-1 flex items-center justify-between">
+                      <span>{isTr ? 'Gecikme:' : 'Latency:'}</span>
+                      <span className="text-emerald-400 font-semibold">&lt;15ms TR Net</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 1-Click Hardware Spec Sheet Export Action */}
+                <div className="mt-3 pt-3 border-t border-[#2B1A42] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2 text-xs text-[#8B7D9E]">
+                    <FileText className="h-3.5 w-3.5 text-[#C084FC] shrink-0" />
+                    <span>
+                      {isTr
+                        ? 'Sunucu ihale, satın alma veya onay süreçleri için teknik donanım şartnamesi:'
+                        : 'Technical specification tender sheet for hardware procurement:'}
+                    </span>
+                  </div>
+                  <button
+                    onClick={handleCopySpecSheet}
+                    className="flex items-center justify-center gap-2 rounded-[2px] border border-[#2B1A42] bg-[#120A21] hover:border-[#8B5CF6] hover:bg-[#1E1235] px-3.5 py-1.5 text-xs font-mono font-bold text-[#C4B5FD] hover:text-[#F5F3FF] transition-all shrink-0 active:scale-95"
+                  >
+                    {copiedKey === 'specSheet' ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 text-[#C084FC]" />}
+                    <span>
+                      {copiedKey === 'specSheet'
+                        ? (isTr ? '[✓ ŞARTNAME KOPYALANDI]' : '[✓ SPEC SHEET COPIED]')
+                        : (isTr ? '[📋 Şartnameyi Kopyala (Hardware Spec)]' : '[📋 Copy Hardware Spec Sheet]')}
+                    </span>
+                  </button>
                 </div>
               </div>
 
-              {/* Hosting.com.tr Card */}
-              <div className="rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-5 space-y-4">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-[2px] bg-[#090514] border border-[#2B1A42] text-[#C084FC]">
-                      <Cpu className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h4 className="text-sm font-bold text-[#F5F3FF]">Hosting.com.tr (VDS Ultra)</h4>
-                        <span className="rounded-[2px] bg-[#090514] border border-[#2B1A42] px-2 py-0.5 text-[10px] font-bold text-[#C084FC]">
-                          [OFFICIAL-SOLUTION-PARTNER]
-                        </span>
+              {/* Comparative Verified Cloud Tiers (OWEB TR Cloud & Hosting.com.tr) */}
+              {!isCommercialAdsDisabled() && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* OWEB TR Cloud Card */}
+                  <div className="rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-5 flex flex-col justify-between space-y-4 relative overflow-hidden">
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-[2px] bg-[#090514] border border-[#2B1A42] text-[#C084FC]">
+                            <Activity className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <h4 className="text-sm font-bold text-[#F5F3FF]">OWEB (VERİUP Bulut)</h4>
+                              <span className="rounded-[2px] bg-[#090514] border border-[#2B1A42] px-1.5 py-0.5 text-[9px] font-bold text-[#C084FC]">
+                                [RESMİ ALTYAPI]
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#8B7D9E] mt-0.5">
+                              {isTr
+                                ? 'Bursa PenDC Tier-3 Datacenter • 10 Gbps Port • NVMe'
+                                : 'Tier-3 Datacenter • 10 Gbps High-Speed Network • NVMe'}
+                            </p>
+                          </div>
+                        </div>
                       </div>
-                      <p className="text-xs text-[#8B7D9E] mt-0.5">
-                        {isTr
-                          ? 'Resmi Altyapı Sponsorumuz • VDS Ultra Serisi • NVMe SSD • %99.9 Uptime'
-                          : isPt
-                          ? 'Patrocinador Oficial de Infraestrutura • Série VDS Ultra • SSD NVMe • 99.9% Uptime'
-                          : 'Official Infrastructure Sponsor • VDS Ultra Series • NVMe SSD • 99.9% Uptime'}
-                      </p>
+
+                      {/* Recommended Tier Highlight Box */}
+                      <div className="rounded-[2px] border border-[#8B5CF6]/50 bg-[#06030D] p-3 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-mono uppercase text-[#8B7D9E]">
+                            {isTr ? 'Tuval İçin Önerilen Paket:' : 'Matching Plan:'}
+                          </span>
+                          <span className="rounded-[2px] bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 px-1.5 py-0.5 text-[9px] font-bold">
+                            {isTr ? '✓ TAM UYUMLU' : '✓ PERFECT FIT'}
+                          </span>
+                        </div>
+                        <div className="flex items-baseline justify-between">
+                          <div className="text-sm font-mono font-bold text-[#F5F3FF]">
+                            {sizingAnalysis.recommendedOweb?.planName || 'OWEB TR Cloud'}
+                          </div>
+                          {sizingAnalysis.recommendedOweb?.estPrice && (
+                            <div className="text-xs font-mono font-bold text-[#C084FC]">
+                              {sizingAnalysis.recommendedOweb.estPrice}
+                            </div>
+                          )}
+                        </div>
+                        <p className="text-[11px] font-mono text-[#C4B5FD]">
+                          {sizingAnalysis.recommendedOweb?.specs || '4 GB RAM • 4 vCPU • 80 GB NVMe • 10 Gbps'}
+                        </p>
+                      </div>
+
+                      {/* Features checklist */}
+                      <div className="space-y-2 pt-1 text-xs">
+                        <div className="flex items-center gap-2 text-[#A19BAF]">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                          <span>{isTr ? 'XIVIZLEY 1-Tık Kurulum ve Şablon Uyumluluğu' : '1-Click XIVIZLEY Deploy & Template Support'}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[#A19BAF]">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                          <span>{isTr ? 'Düşük Gecikmeli 10 Gbit/s Türkiye Omurgası' : 'Low-Latency 10 Gbps Turkish Datacenter'}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[#A19BAF]">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                          <span>{isTr ? 'Gelişmiş Kernel & Port Optimizasyonu' : 'Optimized Linux Kernel & Port Routing'}</span>
+                        </div>
+                      </div>
                     </div>
+
+                    <a
+                      href={sizingAnalysis.recommendedOweb?.purchaseUrl || "https://www.oweb.net.tr/aff.php?aff=975"}
+                      target="_blank"
+                      rel="sponsored noopener noreferrer"
+                      className="w-full flex items-center justify-center gap-2 rounded-[2px] bg-[#8B5CF6] hover:bg-[#7C3AED] px-4 py-2.5 text-xs font-mono font-bold text-white transition-all shadow-[0_0_12px_rgba(139,92,246,0.3)] active:scale-95"
+                    >
+                      <span>{isTr ? 'OWEB TR Cloud ile Başlat (1-Tık)' : 'Launch on OWEB TR Cloud'}</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
                   </div>
 
-                  <a
-                    href="https://www.hosting.com.tr/aff.php?aff=1702"
-                    target="_blank"
-                    rel="sponsored noopener noreferrer"
-                    className="flex items-center gap-2 rounded-[2px] bg-[#8B5CF6] hover:bg-[#7C3AED] px-4 py-2 text-xs font-mono font-bold text-white transition-all shadow-[0_0_12px_rgba(139,92,246,0.3)] active:scale-95 shrink-0"
-                  >
-                    <span>{isTr ? 'Hosting.com.tr VDS İncele' : isPt ? 'Ver VDS Hosting.com.tr' : 'Explore Hosting.com.tr VDS'}</span>
-                    <ExternalLink className="h-4 w-4" />
-                  </a>
+                  {/* Hosting.com.tr Card */}
+                  <div className="rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-5 flex flex-col justify-between space-y-4 relative overflow-hidden">
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-[2px] bg-[#090514] border border-[#2B1A42] text-[#C084FC]">
+                            <Cpu className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <h4 className="text-sm font-bold text-[#F5F3FF]">Hosting.com.tr (VDS Ultra)</h4>
+                              <span className="rounded-[2px] bg-[#090514] border border-[#2B1A42] px-1.5 py-0.5 text-[9px] font-bold text-[#C084FC]">
+                                [RESMİ ORTAK]
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#8B7D9E] mt-0.5">
+                              {isTr
+                                ? 'Yüksek Saat Hızlı Xeon / Epyc • NVMe SSD • %99.9 Uptime'
+                                : 'High-Clock Xeon / Epyc • NVMe SSD • 99.9% Uptime'}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Recommended Tier Highlight Box */}
+                      <div className="rounded-[2px] border border-[#8B5CF6]/50 bg-[#06030D] p-3 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-mono uppercase text-[#8B7D9E]">
+                            {isTr ? 'Tuval İçin Önerilen Paket:' : 'Matching Plan:'}
+                          </span>
+                          <span className="rounded-[2px] bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 px-1.5 py-0.5 text-[9px] font-bold">
+                            {isTr ? '✓ TAM UYUMLU' : '✓ PERFECT FIT'}
+                          </span>
+                        </div>
+                        <div className="flex items-baseline justify-between">
+                          <div className="text-sm font-mono font-bold text-[#F5F3FF]">
+                            {sizingAnalysis.recommendedHosting?.planName || 'Hosting.com.tr VPS'}
+                          </div>
+                          {sizingAnalysis.recommendedHosting?.estPrice && (
+                            <div className="text-xs font-mono font-bold text-[#C084FC]">
+                              {sizingAnalysis.recommendedHosting.estPrice}
+                            </div>
+                          )}
+                        </div>
+                        <p className="text-[11px] font-mono text-[#C4B5FD]">
+                          {sizingAnalysis.recommendedHosting?.specs || '4 GB RAM • 4 Core CPU • 60 GB NVMe SSD'}
+                        </p>
+                      </div>
+
+                      {/* Features checklist */}
+                      <div className="space-y-2 pt-1 text-xs">
+                        <div className="flex items-center gap-2 text-[#A19BAF]">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                          <span>{isTr ? 'Büyük Ölçekli Docker & Mikroservis Desteği' : 'Large-Scale Docker & Microservice Support'}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[#A19BAF]">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                          <span>{isTr ? 'Yüksek Frekanslı Xeon / Epyc CPU & DDR4/DDR5' : 'High-Frequency Xeon / Epyc CPU & DDR4/DDR5'}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[#A19BAF]">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                          <span>{isTr ? 'Otomatik Yedekleme & Gelişmiş DDoS Koruması' : 'Automated Backups & Advanced DDoS Protection'}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <a
+                      href={sizingAnalysis.recommendedHosting?.purchaseUrl || "https://www.hosting.com.tr/aff.php?aff=1702"}
+                      target="_blank"
+                      rel="sponsored noopener noreferrer"
+                      className="w-full flex items-center justify-center gap-2 rounded-[2px] bg-[#8B5CF6] hover:bg-[#7C3AED] px-4 py-2.5 text-xs font-mono font-bold text-white transition-all shadow-[0_0_12px_rgba(139,92,246,0.3)] active:scale-95"
+                    >
+                      <span>{isTr ? 'Hosting.com.tr VDS Başlat (1-Tık)' : 'Launch on Hosting.com.tr VDS'}</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {/* Per-Container Resource Consumption Breakdown Table */}
+              <div className="rounded-[2px] border border-[#2B1A42] bg-[#06030D] p-4 space-y-3 shadow-xl">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-[#2B1A42]">
+                  <div className="flex items-center gap-2">
+                    <Layers className="h-4 w-4 text-[#C084FC]" />
+                    <h5 className="text-xs font-mono font-bold text-[#F5F3FF]">
+                      {isTr ? 'Konteyner Kaynak Tüketim Dağılım Çizelgesi' : isPt ? 'Matriz de Consumo de Recursos dos Contêineres' : 'Container Resource Consumption Matrix'}
+                    </h5>
+                    <span className="rounded-[2px] bg-[#120A21] border border-[#2B1A42] px-1.5 py-0.5 text-[9px] font-mono text-[#8B7D9E]">
+                      {sizingAnalysis.containerCount + 1} {isTr ? 'Bileşen' : 'Components'}
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono text-[#8B7D9E]">
+                    DIN EN 61082-1 SPECIFICATION MATRIX
+                  </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-[#2B1A42] text-xs">
-                  <div className="flex items-center gap-2 text-[#A19BAF]">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                    <span>{isTr ? 'Büyük Ölçekli Docker & Mikroservis Desteği' : 'Large-Scale Docker Support'}</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-[#A19BAF]">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                    <span>{isTr ? 'Yüksek Frekanslı Xeon / Epyc CPU' : 'High-Frequency Xeon / Epyc CPUs'}</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-[#A19BAF]">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                    <span>{isTr ? 'Otomatik Yedekleme & DDoS Koruması' : 'Automated Backups & DDoS Protection'}</span>
-                  </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left font-mono text-[11px] border-collapse">
+                    <thead>
+                      <tr className="border-b border-[#2B1A42] text-[#8B7D9E] text-[10px] uppercase">
+                        <th className="py-2 px-2.5">{isTr ? 'Servis / İmaj' : 'Service / Image'}</th>
+                        <th className="py-2 px-2.5">{isTr ? 'Kategori' : 'Category'}</th>
+                        <th className="py-2 px-2.5">{isTr ? 'Tahmini RAM' : 'Est. RAM'}</th>
+                        <th className="py-2 px-2.5">{isTr ? 'vCPU Payı' : 'vCPU Share'}</th>
+                        <th className="py-2 px-2.5">{isTr ? 'NVMe Disk' : 'NVMe Disk'}</th>
+                        <th className="py-2 px-2.5 text-right">{isTr ? 'Durum' : 'Status'}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#2B1A42]/50 text-[#F5F3FF]">
+                      {/* Base OS Row */}
+                      <tr className="bg-[#120A21]/40">
+                        <td className="py-2.5 px-2.5 font-semibold text-[#C4B5FD] flex items-center gap-2">
+                          <Server className="h-3.5 w-3.5 text-[#C084FC] shrink-0" />
+                          <span>{sizingAnalysis.baseOS.label}</span>
+                        </td>
+                        <td className="py-2.5 px-2.5 text-[#8B7D9E]">
+                          <span className="rounded-[2px] bg-[#090514] border border-[#2B1A42] px-1.5 py-0.5 text-[9px]">
+                            [OS-HOST]
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2.5 text-[#F5F3FF]">
+                          {sizingAnalysis.baseOS.ramMB} MB
+                        </td>
+                        <td className="py-2.5 px-2.5 text-[#8B7D9E]">
+                          {sizingAnalysis.baseOS.cpuCores.toFixed(1)} vCPU
+                        </td>
+                        <td className="py-2.5 px-2.5 text-[#8B7D9E]">
+                          {sizingAnalysis.baseOS.diskGB} GB NVMe
+                        </td>
+                        <td className="py-2.5 px-2.5 text-right">
+                          <span className="text-emerald-400 font-semibold text-[10px]">
+                            [ÇEKİRDEK SİSTEM]
+                          </span>
+                        </td>
+                      </tr>
+
+                      {/* Active Nodes Rows */}
+                      {sizingAnalysis.containerBreakdown.map((container, idx) => {
+                        const ramPct = Math.min(100, Math.round((container.ramMB / sizingAnalysis.totalRamMB) * 100));
+                        return (
+                          <tr key={container.id || idx} className="hover:bg-[#120A21]/60 transition-colors">
+                            <td className="py-2.5 px-2.5">
+                              <div className="font-semibold text-[#F5F3FF] flex items-center gap-2">
+                                <span className="text-[#8B7D9E] text-[10px]">#{idx + 1}</span>
+                                <span>{container.name}</span>
+                              </div>
+                              <span className="text-[10px] text-[#8B7D9E] block">
+                                {container.dockerImage}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-2.5">
+                              <span className="rounded-[2px] bg-[#120A21] border border-[#2B1A42] px-1.5 py-0.5 text-[9px] uppercase text-[#A19BAF]">
+                                {container.category}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-2.5">
+                              <div className="flex items-center gap-2">
+                                <span>{container.ramMB} MB</span>
+                                <div className="w-12 h-1.5 bg-[#120A21] rounded-[1px] overflow-hidden hidden sm:block border border-[#2B1A42]">
+                                  <div
+                                    className="h-full bg-[#8B5CF6]"
+                                    style={{ width: `${ramPct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-2.5 text-[#A19BAF]">
+                              {container.cpuCores.toFixed(2)} vCPU
+                            </td>
+                            <td className="py-2.5 px-2.5 text-[#A19BAF]">
+                              {container.diskGB} GB
+                            </td>
+                            <td className="py-2.5 px-2.5 text-right">
+                              <span className="text-[#C084FC] text-[10px] font-semibold">
+                                {container.ramMB >= 1024
+                                  ? (isTr ? '[YÜKSEK RAM]' : '[HIGH RAM]')
+                                  : container.ramMB >= 512
+                                  ? (isTr ? '[STANDART]' : '[STANDARD]')
+                                  : (isTr ? '[HAFİF]' : '[LIGHT]')}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="border-t-2 border-[#2B1A42] bg-[#120A21] font-bold text-xs">
+                        <td className="py-3 px-2.5 text-[#F5F3FF]">
+                          {isTr ? 'GENEL TOPLAM KAYNAK İHTİYACI' : 'AGGREGATE RESOURCE FOOTPRINT'}
+                        </td>
+                        <td className="py-3 px-2.5 text-[#8B7D9E]">
+                          {sizingAnalysis.containerCount + 1} {isTr ? 'Bileşen' : 'Units'}
+                        </td>
+                        <td className="py-3 px-2.5 text-emerald-400">
+                          ~{sizingAnalysis.totalRamGB} GB
+                        </td>
+                        <td className="py-3 px-2.5 text-emerald-400">
+                          {sizingAnalysis.totalCpuCores} Core
+                        </td>
+                        <td className="py-3 px-2.5 text-emerald-400">
+                          {sizingAnalysis.totalDiskGB} GB NVMe
+                        </td>
+                        <td className="py-3 px-2.5 text-right text-emerald-400">
+                          [HAZIR]
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
                 </div>
               </div>
 
-              <div className="rounded-[2px] border border-[#2B1A42] bg-[#090514] p-3 text-[11px] text-[#8B7D9E] flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
-                <span>
-                  {isTr
-                    ? 'Resmi sponsor ve çözüm ortaklarımız üzerinden sunucu açarak XIVIZLEY\'in açık kaynak gelişimine doğrudan katkıda bulunabilirsiniz.'
-                    : isPt
-                    ? 'Ao contratar servidores através de nossos patrocinadores e parceiros oficiais, você apoia diretamente o desenvolvimento de código aberto do XIVIZLEY.'
-                    : 'By launching servers through our official sponsors and partners, you directly support XIVIZLEY\'s open-source development.'}
-                </span>
-              </div>
+              {/* Sponsor & Open Source Support Notice */}
+              {!isCommercialAdsDisabled() && (
+                <div className="rounded-[2px] border border-[#2B1A42] bg-[#090514] p-3 text-[11px] text-[#8B7D9E] flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <span>
+                    {isTr
+                      ? 'Resmi sponsor ve çözüm ortaklarımız (OWEB TR Cloud & Hosting.com.tr) üzerinden sunucu açarak XIVIZLEY\'in açık kaynak ve bağımsız gelişimine doğrudan katkıda bulunabilirsiniz.'
+                      : isPt
+                      ? 'Ao contratar servidores através de nossos patrocinadores e parceiros oficiais (OWEB TR Cloud & Hosting.com.tr), você apoia diretamente o desenvolvimento de código aberto do XIVIZLEY.'
+                      : 'By launching servers through our official sponsors and partners (OWEB TR Cloud & Hosting.com.tr), you directly support XIVIZLEY\'s open-source development.'}
+                  </span>
+                </div>
+              )}
             </div>
           ) : (
             /* activeTab === 'files' */

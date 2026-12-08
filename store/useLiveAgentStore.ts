@@ -102,7 +102,7 @@ function normalizeContainers(data: any): LiveContainer[] {
 }
 
 export const useLiveAgentStore = create<LiveAgentState>((set, get) => ({
-  serverUrl: typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) || 'https://agent.your-domain.com:8050' : 'https://agent.your-domain.com:8050',
+  serverUrl: typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) || (process.env.NEXT_PUBLIC_LIVE_AGENT_URL || '') : (process.env.NEXT_PUBLIC_LIVE_AGENT_URL || ''),
   token: typeof window !== 'undefined' ? localStorage.getItem(STORAGE_TOKEN_KEY) || '' : '',
   isConnected: false,
   isConnecting: false,

@@ -49,6 +49,22 @@ export async function verifyTurnstileToken(token?: string, ip?: string): Promise
 
     if (!data.success) {
       console.warn('[Turnstile] Cloudflare rejected token:', data['error-codes']);
+    } else if (process.env.NODE_ENV === 'production' && data.hostname) {
+      const host = data.hostname.toLowerCase();
+      const allowedHostnames = new Set([
+        'xivizley.com.tr',
+        'www.xivizley.com.tr',
+        'yarisma.xivizley.com.tr',
+      ]);
+      if (!allowedHostnames.has(host) && !host.endsWith('.vercel.app')) {
+        console.warn('[Turnstile] Rejected token from unauthorized hostname:', data.hostname);
+        return {
+          success: false,
+          errorCodes: ['unauthorized-hostname'],
+          challengeTs: data.challenge_ts,
+          hostname: data.hostname,
+        };
+      }
     }
 
     return {

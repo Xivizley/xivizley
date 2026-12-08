@@ -1,4 +1,5 @@
 import { Metadata } from 'next';
+import { buildAlternates } from '@/lib/metadata';
 
 export const metadata: Metadata = {
   title: 'Hakkımızda & Vizyonumuz',
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
     siteName: 'XIVIZLEY',
     type: 'website',
   },
+  alternates: buildAlternates('/about'),
 };
 
 export default function AboutLayout({ children }: { children: React.ReactNode }) {

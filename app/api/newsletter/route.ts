@@ -5,6 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import rateLimit from '@/lib/rateLimit';
+import { getClientIp } from '@/lib/security/http';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,19 +16,6 @@ const limiter = rateLimit({
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_PAYLOAD_BYTES = 16 * 1024; // 16 KB
-
-function getClientIp(req: NextRequest): string {
-  // If behind Cloudflare, cf-connecting-ip is set by the Cloudflare edge and cannot be spoofed by the client
-  const cfIp = req.headers.get('cf-connecting-ip')?.trim();
-  if (cfIp) return cfIp;
-
-  // If not Cloudflare, read x-real-ip from direct reverse proxy
-  const realIp = req.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp;
-
-  // Safe fallback (do not trust arbitrary spoofed x-forwarded-for headers)
-  return '127.0.0.1';
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -101,23 +89,42 @@ export async function POST(req: NextRequest) {
 
     const safeEmail = email.trim();
 
-    // Direct SendPulse API Integration if configured
-    import('@/lib/sendpulse').then(({ addSubscriberToSendPulse, createCrmDeal }) => {
-      addSubscriberToSendPulse(safeEmail).catch((e) => console.error('[SendPulse Book Error]:', e));
-      createCrmDeal(`Lead Magnet: ${safeEmail}`).catch((e) => console.error('[SendPulse CRM Deal Error]:', e));
-    });
+    // 5. SendPulse: kayıt (kritik) → hoş geldin e-postası + CRM fırsatı (kritik değil)
+    //    Eskiden bu çağrılar fire-and-forget'ti: SendPulse hata verse bile kullanıcıya
+    //    `success: true` dönülüyor, kayıt sessizce kayboluyordu (bkz. doküman 4.8/4.9).
+    const { addSubscriberToSendPulse, createCrmDeal } = await import('@/lib/sendpulse');
+    const { sendNewsletterWelcomeEmail } = await import('@/lib/email');
 
-    // Asynchronously send welcome email via SMTP if configured
-    import('@/lib/email').then(({ sendNewsletterWelcomeEmail }) => {
-      sendNewsletterWelcomeEmail(safeEmail).catch((e) =>
-        console.error('[Newsletter Welcome Email Error]:', e)
+    const subscription = await addSubscriberToSendPulse(safeEmail);
+    if (!subscription.success) {
+      console.error('[Newsletter] SendPulse abonelik kaydı başarısız:', subscription.error ?? 'bilinmeyen hata');
+      return NextResponse.json(
+        {
+          error:
+            'Bülten kaydınız şu anda tamamlanamadı (e-posta servisi yanıt vermedi). Lütfen birkaç dakika sonra tekrar deneyin.',
+        },
+        { status: 502 }
       );
-    });
+    }
+
+    const [welcome, deal] = await Promise.all([
+      sendNewsletterWelcomeEmail(safeEmail),
+      createCrmDeal(`Lead Magnet: ${safeEmail}`),
+    ]);
+
+    if (!welcome.success) {
+      console.error('[Newsletter] Hoş geldin e-postası gönderilemedi:', welcome.error ?? 'bilinmeyen hata');
+    }
+    if (!deal.success) {
+      console.error('[Newsletter] CRM fırsatı oluşturulamadı:', deal.error ?? 'bilinmeyen hata');
+    }
 
     return NextResponse.json({
       success: true,
+      welcomeEmail: welcome.success ? 'sent' : 'failed',
       message: 'Aboneliğiniz başarıyla oluşturuldu! Homelab rehberleri ve güncellemeler gelen kutunuzda.',
     });
+
   } catch (error) {
     console.error('[Newsletter API Error]:', error);
     return NextResponse.json({ error: 'Bir hata oluştu. Lütfen tekrar deneyin.' }, { status: 500 });

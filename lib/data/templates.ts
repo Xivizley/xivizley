@@ -112,7 +112,7 @@ services:
       WORDPRESS_DB_HOST: db
       WORDPRESS_DB_NAME: wordpress
       WORDPRESS_DB_USER: wp_user
-      WORDPRESS_DB_PASSWORD: wp_secure_password
+      WORDPRESS_DB_PASSWORD: \${WORDPRESS_DB_PASSWORD:?set-in-.env}
     volumes: ["./wp-data:/var/www/html"]
     depends_on: [db, redis]
 
@@ -122,8 +122,8 @@ services:
     environment:
       MYSQL_DATABASE: wordpress
       MYSQL_USER: wp_user
-      MYSQL_PASSWORD: wp_secure_password
-      MYSQL_ROOT_PASSWORD: db_root_password
+      MYSQL_PASSWORD: \${WORDPRESS_DB_PASSWORD:?set-in-.env}
+      MYSQL_ROOT_PASSWORD: \${MYSQL_ROOT_PASSWORD:?set-in-.env}
     volumes: ["./db-data:/var/lib/mysql"]
 
   redis:
@@ -154,7 +154,7 @@ services:
       database__client: mysql
       database__connection__host: ghost-db
       database__connection__user: ghost
-      database__connection__password: ghost_password
+      database__connection__password: \${GHOST_DB_PASSWORD:?set-in-.env}
       database__connection__database: ghost_db
     volumes: ["./ghost-content:/var/lib/ghost/content"]
 
@@ -162,10 +162,10 @@ services:
     image: mysql:8.0
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: root_secure_password
+      MYSQL_ROOT_PASSWORD: \${MYSQL_ROOT_PASSWORD:?set-in-.env}
       MYSQL_DATABASE: ghost_db
       MYSQL_USER: ghost
-      MYSQL_PASSWORD: ghost_password
+      MYSQL_PASSWORD: \${GHOST_DB_PASSWORD:?set-in-.env}
     volumes: ["./ghost-db-data:/var/lib/mysql"]`,
   },
   {
@@ -192,7 +192,7 @@ services:
       DATABASE_PORT: 5432
       DATABASE_NAME: strapi
       DATABASE_USERNAME: strapi
-      DATABASE_PASSWORD: strapi_password
+      DATABASE_PASSWORD: \${STRAPI_DB_PASSWORD:?set-in-.env}
     volumes: ["./strapi-app:/srv/app"]
 
   strapi-db:
@@ -201,7 +201,7 @@ services:
     environment:
       POSTGRES_DB: strapi
       POSTGRES_USER: strapi
-      POSTGRES_PASSWORD: strapi_password
+      POSTGRES_PASSWORD: \${STRAPI_DB_PASSWORD:?set-in-.env}
     volumes: ["./strapi-db-data:/var/lib/postgresql/data"]`,
   },
 
@@ -279,7 +279,7 @@ services:
       DB_HOSTNAME: immich-db
       DB_DATABASE_NAME: immich
       DB_USERNAME: immich
-      DB_PASSWORD: immich_password
+      DB_PASSWORD: \${IMMICH_DB_PASSWORD:?set-in-.env}
       REDIS_HOSTNAME: immich-redis
     volumes: ["./photos:/usr/src/app/upload"]
 
@@ -289,7 +289,7 @@ services:
     environment:
       POSTGRES_DB: immich
       POSTGRES_USER: immich
-      POSTGRES_PASSWORD: immich_password
+      POSTGRES_PASSWORD: \${IMMICH_DB_PASSWORD:?set-in-.env}
     volumes: ["./immich-db:/var/lib/postgresql/data"]
 
   immich-redis:
@@ -378,7 +378,7 @@ services:
     ports: ["53:53/tcp", "53:53/udp", "8053:80"]
     environment:
       TZ: Europe/Istanbul
-      WEBPASSWORD: admin_password_change_me
+      WEBPASSWORD: \${WEBPASSWORD:?set-in-.env}
     volumes:
       - ./pihole/etc:/etc/pihole
       - ./pihole/dnsmasq:/etc/dnsmasq.d`,
@@ -528,7 +528,7 @@ services:
       DB_HOST: romm-db
       DB_NAME: romm
       DB_USER: romm
-      DB_PASS: romm_password
+      DB_PASS: \${ROMM_DB_PASSWORD:?set-in-.env}
     volumes:
       - ./romm/library:/library
       - ./romm/assets:/assets`,
@@ -560,7 +560,7 @@ services:
       DB_POSTGRESDB_HOST: postgres
       DB_POSTGRESDB_DATABASE: n8n
       DB_POSTGRESDB_USER: n8n
-      DB_POSTGRESDB_PASSWORD: n8n_secure_password
+      DB_POSTGRESDB_PASSWORD: \${N8N_DB_PASSWORD:?set-in-.env}
       GENERIC_TIMEZONE: Europe/Istanbul
     volumes: ["./n8n-data:/home/node/.n8n"]
 
@@ -570,7 +570,7 @@ services:
     environment:
       POSTGRES_DB: n8n
       POSTGRES_USER: n8n
-      POSTGRES_PASSWORD: n8n_secure_password
+      POSTGRES_PASSWORD: \${N8N_DB_PASSWORD:?set-in-.env}
     volumes: ["./n8n-db:/var/lib/postgresql/data"]`,
   },
   {
@@ -678,7 +678,7 @@ services:
       MYSQL_HOST: nextcloud-db
       MYSQL_DATABASE: nextcloud
       MYSQL_USER: nextcloud
-      MYSQL_PASSWORD: nextcloud_secure_password
+      MYSQL_PASSWORD: \${NEXTCLOUD_DB_PASSWORD:?set-in-.env}
       REDIS_HOST: nextcloud-redis
     volumes: ["./nextcloud-data:/var/www/html"]
 
@@ -688,8 +688,8 @@ services:
     environment:
       MYSQL_DATABASE: nextcloud
       MYSQL_USER: nextcloud
-      MYSQL_PASSWORD: nextcloud_secure_password
-      MYSQL_ROOT_PASSWORD: db_root_password
+      MYSQL_PASSWORD: \${NEXTCLOUD_DB_PASSWORD:?set-in-.env}
+      MYSQL_ROOT_PASSWORD: \${MYSQL_ROOT_PASSWORD:?set-in-.env}
     volumes: ["./nextcloud-db:/var/lib/mysql"]
 
   nextcloud-redis:
@@ -750,7 +750,7 @@ services:
     image: postgres:15
     restart: unless-stopped
     environment:
-      POSTGRES_PASSWORD: example
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:?set-in-.env}
     ports: ["5432:5432"]
     volumes: ["./postgres:/var/lib/postgresql/data"]`,
   },
@@ -780,7 +780,7 @@ services:
     image: postgres:15
     restart: unless-stopped
     environment:
-      POSTGRES_PASSWORD: example
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:?set-in-.env}
     ports: ["5432:5432"]
     volumes: ["./postgres:/var/lib/postgresql/data"]
   redis:
@@ -815,9 +815,9 @@ services:
     restart: unless-stopped
     ports: ["3005:3000"]
     environment:
-      DATABASE_URL: postgresql://umami:umami_pass@postgresql:5432/umami
+      DATABASE_URL: postgresql://umami:\${UMAMI_DB_PASSWORD:?set-in-.env}@postgresql:5432/umami
       DATABASE_TYPE: postgresql
-      APP_SECRET: change-me-secret-token
+      APP_SECRET: \${UMAMI_APP_SECRET:?set-in-.env}
     depends_on:
       - postgresql
   nocodb:
@@ -832,7 +832,7 @@ services:
     ports: ["5432:5432"]
     environment:
       POSTGRES_USER: umami
-      POSTGRES_PASSWORD: umami_pass
+      POSTGRES_PASSWORD: \${UMAMI_DB_PASSWORD:?set-in-.env}
       POSTGRES_DB: umami
     volumes:
       - ./postgres:/var/lib/postgresql/data`,
@@ -937,7 +937,7 @@ services:
     restart: unless-stopped
     ports: ["5432:5432"]
     environment:
-      POSTGRES_PASSWORD: penpot_password
+      POSTGRES_PASSWORD: \${PENPOT_DB_PASSWORD:?set-in-.env}
     volumes:
       - ./postgres:/var/lib/postgresql/data
   redis:
@@ -978,9 +978,9 @@ services:
     image: supabase/gotrue:v2.132.3
     restart: unless-stopped
     environment:
-      GOTRUE_JWT_SECRET: super-secret-jwt-token-with-at-least-32-chars
+      GOTRUE_JWT_SECRET: \${SUPABASE_JWT_SECRET:?set-in-.env}
       GOTRUE_DB_DRIVER: postgres
-      DATABASE_URL: postgres://postgres:postgres_secure_pass@db:5432/postgres
+      DATABASE_URL: postgres://postgres:\${POSTGRES_PASSWORD:?set-in-.env}@db:5432/postgres
     depends_on:
       - db
 
@@ -988,7 +988,7 @@ services:
     image: postgrest/postgrest:v12.0.1
     restart: unless-stopped
     environment:
-      PGRST_DB_URI: postgres://postgres:postgres_secure_pass@db:5432/postgres
+      PGRST_DB_URI: postgres://postgres:\${POSTGRES_PASSWORD:?set-in-.env}@db:5432/postgres
       PGRST_DB_SCHEMAS: public,storage
       PGRST_DB_ANON_ROLE: anon
     depends_on:
@@ -1001,7 +1001,7 @@ services:
       - "3000:3000"
     environment:
       STUDIO_PG_META_URL: http://meta:8080
-      POSTGRES_PASSWORD: postgres_secure_pass
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:?set-in-.env}
     depends_on:
       - db
 
@@ -1011,7 +1011,7 @@ services:
     ports:
       - "5432:5432"
     environment:
-      POSTGRES_PASSWORD: postgres_secure_pass
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:?set-in-.env}
     volumes:
       - ./db/data:/var/lib/postgresql/data`,
   },
@@ -1131,7 +1131,7 @@ services:
       DB_PORT: 3306
       DB_DATABASE: panel
       DB_USERNAME: pterodactyl
-      DB_PASSWORD: pterodactyl_secure_password
+      DB_PASSWORD: \${PTERODACTYL_DB_PASSWORD:?set-in-.env}
       CACHE_DRIVER: redis
       SESSION_DRIVER: redis
       QUEUE_CONNECTION: redis
@@ -1151,10 +1151,10 @@ services:
     volumes:
       - ./pterodactyl/mysql:/var/lib/mysql
     environment:
-      MYSQL_ROOT_PASSWORD: db_root_password
+      MYSQL_ROOT_PASSWORD: \${MYSQL_ROOT_PASSWORD:?set-in-.env}
       MYSQL_DATABASE: panel
       MYSQL_USER: pterodactyl
-      MYSQL_PASSWORD: pterodactyl_secure_password
+      MYSQL_PASSWORD: \${PTERODACTYL_DB_PASSWORD:?set-in-.env}
 
   cache:
     image: redis:alpine

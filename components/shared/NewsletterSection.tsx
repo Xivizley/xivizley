@@ -2,11 +2,11 @@
 
 import React, { useState } from 'react';
 import { Mail, Sparkles, CheckCircle2, ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
-import { useI18nStore } from '@/lib/i18n/store';
+import { useCurrentLang } from '@/lib/i18n/store';
 import { TurnstileWidget } from './TurnstileWidget';
 
 export function NewsletterSection() {
-  const { lang } = useI18nStore();
+  const lang = useCurrentLang();
   const isTr = lang === 'tr';
 
   const [email, setEmail] = useState('');

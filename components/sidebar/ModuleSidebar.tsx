@@ -213,7 +213,7 @@ export function ModuleSidebar() {
   if (isCollapsed) {
     return (
       <aside
-        className="flex h-full w-12 shrink-0 flex-col items-center justify-between border-r border-[#2B1A42] bg-[#0D0719] backdrop-blur-md py-3 z-20"
+        className="hidden md:flex h-full w-12 shrink-0 flex-col items-center justify-between border-r border-[#2B1A42] bg-[#0D0719] backdrop-blur-md py-3 z-20"
         aria-label={isTr ? 'Kompakt Menü' : isPt ? 'Menu Compacto' : 'Compact Menu'}
       >
         <div className="flex flex-col items-center gap-3">
@@ -299,7 +299,7 @@ export function ModuleSidebar() {
   return (
     <aside
       className={cn(
-        'flex h-full w-60 lg:w-64 shrink-0 flex-col border-r border-[#2B1A42]',
+        'hidden md:flex h-full w-60 lg:w-64 shrink-0 flex-col border-r border-[#2B1A42]',
         'bg-[#0D0719] backdrop-blur-md transition-all duration-200',
       )}
       aria-label={t('architect.moduleLibrary')}
@@ -394,7 +394,7 @@ export function ModuleSidebar() {
         </div>
 
         {/* Category filter chips */}
-        <div className="mt-2 flex gap-1 overflow-x-auto scrollbar-none pb-0.5">
+        <div className="mt-2 flex flex-wrap gap-1 pb-0.5">
           {categories.map((cat) => (
             <button
               key={cat}

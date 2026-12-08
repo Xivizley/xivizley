@@ -23,7 +23,6 @@ declare module 'next-auth' {
 }
 
 import { verifyTurnstileToken } from '@/lib/turnstile';
-import { db } from '@/lib/db';
 
 // Safe URL sanitization for NextAuth to avoid build-time crashes if Vercel secrets are redacted
 if (typeof process !== 'undefined' && process.env) {
@@ -33,8 +32,10 @@ if (typeof process !== 'undefined' && process.env) {
   }
 }
 
+const resolvedAuthSecret = process.env['NEXTAUTH_SECRET'] || process.env['AUTH_SECRET'];
+
 export const authOptions: NextAuthOptions = {
-  secret: process.env['NEXTAUTH_SECRET'] || process.env['AUTH_SECRET'] || '',
+  ...(resolvedAuthSecret ? { secret: resolvedAuthSecret } : {}),
   providers: [
     CredentialsProvider({
       id: 'credentials',
@@ -45,6 +46,15 @@ export const authOptions: NextAuthOptions = {
         turnstileToken: { label: 'Turnstile Token', type: 'text' },
       },
       async authorize(credentials) {
+        // Passwordless email login has no email ownership verification; disable in production
+        // unless explicitly opted in for local/staging demos.
+        const isProd = process.env['NODE_ENV'] === 'production';
+        const allowDemo = process.env['ALLOW_DEMO_CREDENTIALS'] === 'true';
+        if (isProd && !allowDemo) {
+          console.warn('[Auth] Passwordless credentials sign-in is disabled in production.');
+          return null;
+        }
+
         if (!credentials?.email) return null;
 
         // Verify Cloudflare Turnstile token if secret key is configured
@@ -73,44 +83,13 @@ export const authOptions: NextAuthOptions = {
         }
 
         const name = credentials.name?.trim() || email.split('@')[0] || 'Kullanıcı';
-        const image = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(email)}`;
-
-        // Şifresiz girişte kullanıcı yalnızca JWT içinde yaşıyordu. Oysa
-        // Architecture/Comment/ForumPost tabloları `userId` ile User.id'ye FK'lı;
-        // DB'de satır olmadığı için ilk kayıt denemesi P2003 (foreign key) ile 500
-        // dönüyordu. Giriş sırasında kullanıcıyı upsert edip gerçek DB id'sini
-        // döndürerek kayıt akışını çalışır hale getiriyoruz.
-        try {
-          const dbUser = await db.user.upsert({
-            where: { email },
-            // Mevcut kullanıcının adını her girişte ezmemek için no-op update
-            update: {},
-            create: { email, name, role: 'USER' },
-            select: { id: true, name: true },
-          });
-
-          return {
-            id: dbUser.id,
-            name: dbUser.name || name,
-            email: email,
-            image,
-            // Rol her zaman USER: ADMIN yalnızca doğrulanmış OAuth sağlayıcılarıyla
-            // (jwt callback) verilir; şifresiz giriş yükseltme yapamaz.
-            role: 'USER',
-          };
-        } catch (error) {
-          // DB'ye erişilemezse girişi tamamen kilitlemek yerine salt-okunur
-          // (JWT tabanlı) oturuma düş: gezinme çalışır, yazma işlemleri FK
-          // nedeniyle başarısız olur ve bu durum loglanır.
-          console.warn('[Auth] Credentials user could not be persisted, falling back to JWT-only session:', error);
-          return {
-            id: email,
-            name: name,
-            email: email,
-            image,
-            role: 'USER',
-          };
-        }
+        return {
+          id: email,
+          name: name,
+          email: email,
+          image: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(email)}`,
+          role: 'USER',
+        };
       },
     }),
     GitHubProvider({
@@ -120,7 +99,6 @@ export const authOptions: NextAuthOptions = {
     GoogleProvider({
       clientId: process.env['GOOGLE_CLIENT_ID'] || '',
       clientSecret: process.env['GOOGLE_CLIENT_SECRET'] || '',
-      checks: ['none'],
     }),
   ],
   session: {

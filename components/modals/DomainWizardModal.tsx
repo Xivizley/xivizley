@@ -32,7 +32,7 @@ export function DomainWizardModal({ isOpen, onClose, onToast }: DomainWizardModa
   const [domainName, setDomainName] = useState(
     isTr ? 'bulut.orneksite.com' : isPt ? 'nuvem.seusite.com' : 'cloud.example.com'
   );
-  const [serverIp, setServerIp] = useState('203.0.113.1');
+  const [serverIp, setServerIp] = useState(process.env.NEXT_PUBLIC_VDS_IP || '203.0.113.1');
   const [copiedType, setCopiedType] = useState<string | null>(null);
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId) || targetNodes[0];

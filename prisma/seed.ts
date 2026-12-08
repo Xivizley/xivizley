@@ -9,13 +9,12 @@ const prisma = new PrismaClient({ adapter });
 async function main() {
   console.log('Seeding database...');
 
-  // Create mock user (NextAuth uses OAuth; no password or hash is stored)
-  const adminEmail = process.env.ADMIN_SEED_EMAIL || 'admin@xivizley.com.tr';
+  // Create mock user
   const user = await prisma.user.upsert({
-    where: { email: adminEmail },
+    where: { email: 'admin@xivizley.com.tr' },
     update: {},
     create: {
-      email: adminEmail,
+      email: 'admin@xivizley.com.tr',
       name: 'Admin XIVIZLEY',
       bio: 'Server Architect and Homelab Enthusiast.',
       role: 'ADMIN'

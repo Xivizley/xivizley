@@ -1,4 +1,6 @@
 import nodemailer from 'nodemailer';
+import { ConfigError, createSendPulseClient, hasSendPulseApiKey, SendPulseApiError, type EnvLike } from './sendpulse-api';
+import { buildUnsubscribeHeaders, buildUnsubscribeUrl } from './unsubscribe';
 
 const rawHost = process.env.SMTP_HOST;
 const SMTP_HOST = rawHost || '';
@@ -7,7 +9,43 @@ const rawUser = process.env.SMTP_USER;
 const SMTP_USER = rawUser || '';
 const rawPass = process.env.SMTP_PASS;
 const SMTP_PASS = rawPass || '';
-const SMTP_FROM = `"XIVIZLEY" <${process.env.SMTP_FROM_EMAIL || 'destek@xivizley.com.tr'}>`;
+
+/**
+ * Gönderici başlığı — API yolu (`SENDPULSE_API_FROM_EMAIL`) ile SMTP yedeği
+ * **aynı** adresi kullanmalı: iki farklı adres itibarı ikiye böler ve DMARC
+ * hizalamasını zayıflatır (Gmail "Tanıtımlar" sınıflandırmasını da etkiler).
+ * `"Marka" <adres>` biçimi düz adrese indirgenir; env çağrı anında okunur.
+ */
+function resolveSenderHeader(): string {
+  const { name, address } = resolveSender();
+  return `"${name}" <${address}>`;
+}
+
+/** Gönderici adresi (SMTP yedek yolunun `replyTo` varsayılanı da bunu kullanır). */
+export function resolveSenderAddress(): string {
+  return resolveSender().address;
+}
+
+let senderFallbackWarned = false;
+
+/** Env'den gönderici adı + adresi (öncelik: SENDPULSE_API_* → SMTP_FROM*). */
+export function resolveSender(): { name: string; address: string } {
+  const configuredEmail =
+    process.env.SENDPULSE_API_FROM_EMAIL || process.env.SMTP_FROM_EMAIL || process.env.SMTP_FROM;
+  if (!configuredEmail && !senderFallbackWarned) {
+    senderFallbackWarned = true;
+    console.warn(
+      '[EMAIL CONFIG] Gönderici adresi env üzerinden tanımlı değil (SENDPULSE_API_FROM_EMAIL / ' +
+        'SMTP_FROM_EMAIL / SMTP_FROM). Varsayılan "destek@xivizley.com.tr" kullanılıyor; farklı bir ' +
+        'adresten gönderim itibarı böler ve DMARC hizalamasını zayıflatır.'
+    );
+  }
+  const rawEmail = configuredEmail || 'destek@xivizley.com.tr';
+  const address = rawEmail.match(/<([^<>]+)>/)?.[1]?.trim() || rawEmail.trim();
+  const name = process.env.SENDPULSE_API_FROM_NAME || process.env.SMTP_FROM_NAME || 'XIVIZLEY';
+  return { name, address };
+}
+
 
 export const transporter = nodemailer.createTransport({
   host: SMTP_HOST,
@@ -18,7 +56,7 @@ export const transporter = nodemailer.createTransport({
     pass: SMTP_PASS,
   },
   tls: {
-    rejectUnauthorized: false,
+    rejectUnauthorized: process.env.SMTP_TLS_INSECURE === 'true' ? false : true,
   },
 });
 
@@ -48,31 +86,112 @@ export interface SendMailOptions {
   subject: string;
   html: string;
   text?: string;
+  /** Yalnızca SMTP yolunda uygulanır (SendPulse API gövdesinde reply-to alanı yok). */
   replyTo?: string;
+  /**
+   * Ek başlıklar (ör. `List-Unsubscribe`). Hem SendPulse API gövdesine
+   * (`email.headers`) hem SMTP yoluna aktarılır; CRLF temizlenir.
+   */
+  headers?: Record<string, string>;
 }
 
-export async function sendMail({ to, subject, html, text, replyTo }: SendMailOptions) {
-  try {
-    const cleanTo = sanitizeHeader(to);
-    const cleanSubject = sanitizeHeader(subject);
-    const cleanReplyTo = replyTo ? sanitizeHeader(replyTo) : 'destek@xivizley.com.tr';
+export interface SendMailResult {
+  success: boolean;
+  /** Hangi taşıyıcı kullanıldı: SendPulse REST API veya SMTP. */
+  provider?: 'sendpulse-api' | 'smtp';
+  messageId?: string;
+  error?: string;
+}
 
+function describeSendPulseError(error: unknown): string {
+  if (error instanceof SendPulseApiError || error instanceof ConfigError) return error.message;
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * E-posta gönderimi — önce SendPulse REST API (Bearer anahtar), olmazsa SMTP.
+ *
+ * Neden API-first: `SMTP_PASS` rotasyonu beklerken bile hoş geldin/bilet
+ * e-postaları gitsin. Her iki yol da başarısız olursa sonuç `success: false`
+ * ve `error` döner; çağıran route bunu kullanıcıya/loglara yansıtmalıdır.
+ */
+export async function sendMail({ to, subject, html, text, replyTo, headers }: SendMailOptions): Promise<SendMailResult> {
+  const cleanTo = sanitizeHeader(to);
+  const cleanSubject = sanitizeHeader(subject);
+  const cleanReplyTo = replyTo ? sanitizeHeader(replyTo) : resolveSenderAddress();
+
+  const cleanHeaders: Record<string, string> = {};
+  for (const [rawKey, rawValue] of Object.entries(headers ?? {})) {
+    const key = sanitizeHeader(rawKey);
+    const value = sanitizeHeader(rawValue);
+    if (key && value) cleanHeaders[key] = value;
+  }
+  const hasHeaders = Object.keys(cleanHeaders).length > 0;
+
+  if (hasSendPulseApiKey()) {
+    try {
+      const client = createSendPulseClient();
+      const result = await client.sendEmail({
+        to: cleanTo,
+        subject: cleanSubject,
+        html,
+        ...(text ? { text } : {}),
+        ...(hasHeaders ? { headers: cleanHeaders } : {}),
+      });
+      console.log(
+        `[EMAIL SUCCESS] SendPulse API → ${cleanTo} (HTTP ${result.status}${result.id ? `, id: ${result.id}` : ''})`
+      );
+      return { success: true, provider: 'sendpulse-api', ...(result.id ? { messageId: result.id } : {}) };
+    } catch (error) {
+      const apiError = describeSendPulseError(error);
+      // `headers` alanı hesap planında reddedilirse e-posta kaybolmasın:
+      // başlıkları düşürüp bir kez daha dene (gövdedeki çıkış bağlantısı kalır).
+      if (hasHeaders) {
+        try {
+          const retryClient = createSendPulseClient();
+          const retry = await retryClient.sendEmail({
+            to: cleanTo,
+            subject: cleanSubject,
+            html,
+            ...(text ? { text } : {}),
+          });
+          console.warn(
+            `[EMAIL WARN] SendPulse API başlıkları kabul etmedi (${apiError}); başlıksız gönderildi → ${cleanTo}`
+          );
+          return {
+            success: true,
+            provider: 'sendpulse-api',
+            ...(retry.id ? { messageId: retry.id } : {}),
+          };
+        } catch {
+          /* SMTP yedeği aşağıda devralır */
+        }
+      }
+      console.error(
+        `[EMAIL WARN] SendPulse API başarısız (${cleanTo}): ${apiError} — SMTP'ye geri düşülüyor`
+      );
+    }
+  }
+
+  try {
     const info = await transporter.sendMail({
-      from: SMTP_FROM,
+      from: resolveSenderHeader(),
       to: cleanTo,
       subject: cleanSubject,
       html,
       text: text || html.replace(/<[^>]+>/g, ''),
       replyTo: cleanReplyTo,
+      ...(hasHeaders ? { headers: cleanHeaders } : {}),
     });
     console.log(`[SMTP SUCCESS] Sent email to ${cleanTo}: ${info.messageId}`);
-    return { success: true, messageId: info.messageId };
+    return { success: true, provider: 'smtp', messageId: info.messageId };
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err);
-    console.error(`[SMTP ERROR] Failed sending email:`, errorMsg);
+    console.error(`[EMAIL ERROR] SMTP de başarısız (${cleanTo}):`, errorMsg);
     return { success: false, error: errorMsg };
   }
 }
+
 
 export async function sendTicketConfirmationEmail(email: string, name: string, ticketId: string, subject: string, userMessage: string) {
   const safeName = escapeHtml(name);
@@ -134,11 +253,130 @@ export async function sendTicketConfirmationEmail(email: string, name: string, t
     to: email,
     subject: `[XIVIZLEY Destek #${safeTicketId}] Talebiniz Alındı: ${safeSubjectHeader}`,
     html,
+    // Düz metin eşi (HTML-only gövdeler spam skorunu yükseltir).
+    text: `XIVIZLEY Destek Talebi Alındı (#${ticketId})
+
+Merhaba ${name},
+
+Destek talebiniz sistemimize kaydedildi. Uzman ekibimiz konuyu inceleyerek en kısa sürede bu adrese dönüş yapacaktır.
+
+Talep numarası: #${ticketId}
+Konu: ${subject}
+Mesajınız: ${userMessage.slice(0, 500)}${userMessage.length > 500 ? '...' : ''}
+
+Telegram AI destek asistanı (7/24): https://t.me/xivizley_destek_bot
+Bu e-postayı yanıtlayarak talebinize ek bilgi ekleyebilirsiniz.
+
+© ${new Date().getFullYear()} XIVIZLEY · xivizley.com.tr`,
   });
 }
 
-export async function sendNewsletterWelcomeEmail(email: string) {
-  const html = `
+// ------------------------------------------------------------
+// Bülten hoş geldin e-postası
+// ------------------------------------------------------------
+// Gmail'in "Birincil" / "Tanıtımlar" ayrımı kimlik doğrulamayla değil içerik
+// sinyalleriyle belirlenir: gradient hero, büyük CTA butonu, emoji'li konu
+// satırı ve "Hemen Başla" gibi ifadeler pazarlama sinyali sayılır. Bu yüzden
+// varsayılan şablon `transactional`: düz yazı ağırlıklı, tek sütun, butonsuz.
+// Eski görsel şablon `branded` olarak korunur (A/B için).
+
+export type WelcomeEmailVariant = 'transactional' | 'branded';
+
+/** Şablon seçimi — tanınmayan/boş değer güvenli varsayılana (`transactional`) düşer. */
+export function resolveWelcomeVariant(env: EnvLike = process.env): WelcomeEmailVariant {
+  return env.NEWSLETTER_WELCOME_VARIANT?.trim().toLowerCase() === 'branded' ? 'branded' : 'transactional';
+}
+
+export interface WelcomeEmail {
+  subject: string;
+  html: string;
+  text: string;
+}
+
+/** Hoş geldin e-postası içeriği — yan etkisiz, test edilebilir. */
+/** `unsubscribeUrl` verilirse gövdedeki "yanıtlayın" talimatı tek tıkla bağlantıya dönüşür. */
+export function buildWelcomeEmail(
+  email: string,
+  variant: WelcomeEmailVariant = 'transactional',
+  unsubscribeUrl?: string
+): WelcomeEmail {
+  const safeEmail = escapeHtml(email);
+  const year = new Date().getFullYear();
+  const unsubscribeText = unsubscribeUrl
+    ? `Abonelikten çıkmak için: ${unsubscribeUrl}`
+    : 'Abonelikten çıkmak için bu e-postayı "abonelikten çık" konusuyla yanıtlayın.';
+
+  const subject =
+    variant === 'branded'
+      ? 'XIVIZLEY Topluluğuna Hoş Geldiniz! 🚀 (Görsel Docker & Homelab)'
+      : 'Bülten aboneliğiniz onaylandı — XIVIZLEY';
+
+  const text = `XIVIZLEY — Bülten aboneliğiniz onaylandı
+
+Merhaba,
+
+${email} adresi XIVIZLEY bültenine kaydedildi. Bundan sonra yeni Docker Compose şablonları, homelab rehberleri ve sürüm notlarını bu adrese göndereceğim.
+
+Sıklık haftada birden fazla olmayacak; acil bir güvenlik duyurusu dışında ara gönderim yapmıyorum.
+
+Şablonlara göz atabilirsiniz: https://xivizley.com.tr/architect
+
+Bu e-postayı yanıtlayarak bana doğrudan yazabilirsiniz — soruları tek tek okuyorum.
+
+— Alperen
+
+---
+Bu e-posta, xivizley.com.tr üzerindeki bülten formunda ${email} adresiyle kayıt olduğunuz için gönderildi.
+${unsubscribeText}
+© ${year} XIVIZLEY`;
+
+  const html =
+    variant === 'branded'
+      ? brandedWelcomeHtml(safeEmail, year)
+      : transactionalWelcomeHtml(safeEmail, year, unsubscribeUrl);
+
+  return { subject, html, text };
+}
+
+/** Bilgilendirme tonlu şablon: tek sütun, sistem fontu, buton/gradient/emoji yok. */
+function transactionalWelcomeHtml(safeEmail: string, year: number, unsubscribeUrl?: string): string {
+  const unsubscribeHtml = unsubscribeUrl
+    ? `Abonelikten çıkmak için: <a href="${escapeHtml(unsubscribeUrl)}" style="color:#0b5ed7;">tek tıkla abonelikten çık</a>.<br>`
+    : 'Abonelikten çıkmak için bu e-postayı &quot;abonelikten çık&quot; konusuyla yanıtlayın.<br>';
+  return `<!DOCTYPE html>
+  <html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+  </head>
+  <body style="margin:0;padding:24px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1f2937;font-size:15px;line-height:1.6;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Kaydınız tamamlandı. Bundan sonra yeni rehberleri e-posta ile alacaksınız.</div>
+    <div style="max-width:560px;margin:0 auto;">
+      <p style="margin:0 0 24px 0;font-size:13px;color:#6b7280;">XIVIZLEY · xivizley.com.tr</p>
+
+      <h1 style="margin:0 0 16px 0;font-size:19px;font-weight:600;color:#111827;line-height:1.35;">Bülten aboneliğiniz onaylandı</h1>
+
+      <p style="margin:0 0 12px 0;">Merhaba,</p>
+      <p style="margin:0 0 12px 0;"><strong>${safeEmail}</strong> adresi XIVIZLEY bültenine kaydedildi. Bundan sonra yeni Docker Compose şablonları, homelab rehberleri ve sürüm notlarını bu adrese göndereceğim.</p>
+      <p style="margin:0 0 12px 0;">Sıklık haftada birden fazla olmayacak; acil bir güvenlik duyurusu dışında ara gönderim yapmıyorum.</p>
+      <p style="margin:0 0 12px 0;">Şablonlara göz atabilirsiniz: <a href="https://xivizley.com.tr/architect" style="color:#0b5ed7;">xivizley.com.tr/architect</a></p>
+      <p style="margin:0 0 12px 0;">Bu e-postayı yanıtlayarak bana doğrudan yazabilirsiniz — soruları tek tek okuyorum.</p>
+      <p style="margin:0 0 4px 0;">— Alperen</p>
+
+      <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0 14px 0;">
+      <p style="margin:0;font-size:12px;line-height:1.5;color:#6b7280;">
+        Bu e-posta, xivizley.com.tr üzerindeki bülten formunda <strong>${safeEmail}</strong> adresiyle kayıt olduğunuz için gönderildi.<br>
+        ${unsubscribeHtml}
+        © ${year} XIVIZLEY
+      </p>
+    </div>
+  </body>
+  </html>`;
+}
+
+/** Eski görsel şablon — A/B karşılaştırması için korunuyor. */
+function brandedWelcomeHtml(safeEmail: string, year: number): string {
+  return `
   <!DOCTYPE html>
   <html>
   <head>
@@ -182,17 +420,21 @@ export async function sendNewsletterWelcomeEmail(email: string) {
         </p>
       </div>
       <div class="footer">
-        Bu e-posta <a href="https://xivizley.com.tr" style="color: #38bdf8;">xivizley.com.tr</a> bültenine kayıt olduğun için gönderilmiştir.<br>
-        © ${new Date().getFullYear()} XIVIZLEY · Alperen
+        Bu e-posta <a href="https://xivizley.com.tr" style="color: #38bdf8;">xivizley.com.tr</a> bültenine <strong>${safeEmail}</strong> adresiyle kayıt olduğunuz için gönderilmiştir.<br>
+        © ${year} XIVIZLEY · Alperen
       </div>
     </div>
   </body>
   </html>
   `;
+}
 
-  return sendMail({
-    to: email,
-    subject: 'XIVIZLEY Topluluğuna Hoş Geldiniz! 🚀 (Görsel Docker & Homelab)',
-    html,
-  });
+export async function sendNewsletterWelcomeEmail(email: string) {
+  const variant = resolveWelcomeVariant();
+  const unsubscribeUrl = buildUnsubscribeUrl(email);
+  const { subject, html, text } = buildWelcomeEmail(email, variant, unsubscribeUrl ?? undefined);
+  console.log(
+    `[EMAIL] Hoş geldin şablonu: ${variant}${unsubscribeUrl ? ' (List-Unsubscribe aktif)' : ' (List-Unsubscribe kapalı: sır yok)'}`
+  );
+  return sendMail({ to: email, subject, html, text, headers: buildUnsubscribeHeaders(email) });
 }

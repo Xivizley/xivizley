@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import { useArchitectStore } from '@/store/useArchitectStore';
 import { Sparkles, X, ArrowRight, Server, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { isCommercialAdsDisabled } from '@/lib/utils/adPolicy';
 
 export type PackCategory = 'all' | 'media' | 'security' | 'ai' | 'web' | 'enterprise' | 'game';
 
@@ -366,17 +367,24 @@ export function QuickStackPacksModal({ isOpen, onClose }: QuickStackPacksModalPr
 
                   {/* Card Footer: Sponsor & Deploy CTA */}
                   <div className="flex items-center justify-between pt-2.5 border-t border-slate-800/60 text-[11px]">
-                    <a
-                      href={pack.sponsorUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="text-slate-400 hover:text-cyan-300 transition-colors font-medium flex items-center gap-1 text-[10px]"
-                      title={isTr ? 'Tavsiye Edilen Yüksek Hızlı VDS' : isPt ? 'VDS de Alta Velocidade Recomendado' : 'Recommended High-Speed Cloud VDS'}
-                    >
-                      <Server className="h-3 w-3 text-cyan-400" />
-                      {pack.sponsorText}
-                    </a>
+                    {!isCommercialAdsDisabled() ? (
+                      <a
+                        href={pack.sponsorUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-slate-400 hover:text-cyan-300 transition-colors font-medium flex items-center gap-1 text-[10px]"
+                        title={isTr ? 'Tavsiye Edilen Yüksek Hızlı VDS' : isPt ? 'VDS de Alta Velocidade Recomendado' : 'Recommended High-Speed Cloud VDS'}
+                      >
+                        <Server className="h-3 w-3 text-cyan-400" />
+                        {pack.sponsorText}
+                      </a>
+                    ) : (
+                      <span className="text-slate-500 font-medium flex items-center gap-1 text-[10px]">
+                        <Server className="h-3 w-3 text-slate-400" />
+                        XIVIZLEY Stack
+                      </span>
+                    )}
                     <span className="inline-flex items-center gap-1 font-bold text-indigo-400 group-hover:translate-x-0.5 transition-transform text-[11px]">
                       {isTr ? '1-Tık Kur' : isPt ? 'Instalar com 1-Clique' : '1-Click Install'} <ArrowRight className="h-3 w-3" />
                     </span>

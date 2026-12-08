@@ -53,6 +53,10 @@ import {
   Bot,
   Flame,
   CheckCircle2,
+  Search,
+  Wallet,
+  Coins,
+  Bookmark,
   type LucideIcon,
 } from 'lucide-react';
 import { toPng, toBlob } from 'html-to-image';
@@ -103,6 +107,10 @@ const ICON_MAP: Record<string, LucideIcon> = {
   HardDrive,
   BookOpen,
   Palette,
+  Search,
+  Wallet,
+  Coins,
+  Bookmark,
 };
 
 // ─── Official Instagram Icon SVG ─────────────────────────────

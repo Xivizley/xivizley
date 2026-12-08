@@ -49,7 +49,7 @@ export const BLOG_POSTS: BlogPost[] = [
     content: `
 ## Giriş: Neden PaperMC ve Docker?
 
-Minecraft sunucusu işletirken en büyük iki zorluk **performans düşüşü (TPS düşmesi)** ve **bağımlılık çakışmalarıdır**. Standart Vanilla Java sunucuları tek çekirdeğe yüklenirken, **PaperMC** optimizasyonları sayesinde sunucu performansını %300'e kadar artırır.
+Minecraft sunucusu işletirken en büyük iki zorluk **performans düşüşü (TPS düşmesi)** ve **bağımlılık çakışmalarıdır**. Standart Vanilla Java sunucuları tek çekirdeğe yüklenirken, **PaperMC** chunk yükleme ve entity işleme optimizasyonlarıyla aynı donanımda daha yüksek TPS hedefler (kazanç; donanıma, dünya boyutuna ve eklenti yüküne göre değişir).
 
 ---
 
@@ -260,7 +260,7 @@ Redis nesne önbellekleme veritabanı sorgularını %90 azaltarak yüksek trafik
     content: `
 ## Ghost CMS Neden Tercih Edilir?
 
-Node.js altyapısı sayesinde WordPress'e göre 20 kat daha hızlı yüklenir ve dahili e-posta bülten sistemi sunar.
+Node.js altyapısı ve önbellekleme sayesinde hafif bir yayın akışı sunar; gerçek yükleme hızı temaya, eklentiye ve sunucu donanımına göre değişir. Dahili e-posta bülten sistemi içerir.
 `,
   },
   {

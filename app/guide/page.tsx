@@ -8,6 +8,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Navbar } from '@/components/shared/Navbar';
+import { InfraPartnerBar } from '@/components/shared/InfraPartnerBar';
 import {
   BookOpen,
   Sparkles,
@@ -36,7 +37,8 @@ import {
   Shield,
   RefreshCw,
 } from 'lucide-react';
-import { useI18nStore, useTranslation } from '@/lib/i18n/store';
+import { useCurrentLang, useTranslation } from '@/lib/i18n/store';
+import { PLATFORM_STATS } from '@/lib/constants/stats';
 import { cn } from '@/lib/utils';
 import { InteractiveTerminal } from '@/components/guide/InteractiveTerminal';
 
@@ -70,8 +72,8 @@ function CodeBlock({ code, title, isTr = true }: { code: string; title?: string;
 }
 
 export default function GuidePage() {
-  const { t } = useTranslation();
-  const { lang, setLang } = useI18nStore();
+  const lang = useCurrentLang();
+  const { t } = useTranslation(lang);
   const isTr = lang === 'tr';
   const [activeTab, setActiveTab] = useState('all');
 
@@ -125,12 +127,26 @@ docker ps
 # ${isTr ? 'Tüm servisleri ve logları anlık takip et' : 'Follow container logs in real time'}
 docker logs -f [container-name]
 
-# ${isTr ? 'Sistemi ve kullanılmayan eski imajları temizle' : 'Prune unused containers, networks, and images'}
-docker system prune -af --volumes
+# ${isTr ? 'Kullanılmayan konteyner, ağ ve imajları temizle (volume SİLİNMEZ)' : 'Prune unused containers, networks, and images (volumes are kept)'}
+docker system prune -af
 
-# ${isTr ? 'XIVIZLEY Durum Raporunu Al' : 'Fetch XIVIZLEY status report'}
-durum`}
+# ${isTr ? 'XIVIZLEY durum CLI kurulumu (tek seferlik)' : 'Install the XIVIZLEY durum CLI (one-time)'}
+curl -sSL https://xivizley.com.tr/durum | bash
+
+# ${isTr ? 'Sunucu ve konteyner durum raporu' : 'Server and container status report'}
+sudo durum`}
           />
+          <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-4 space-y-1.5 text-xs">
+            <h5 className="font-bold text-amber-300 flex items-center gap-1.5">
+              <span>⚠️</span>
+              <span>{isTr ? 'docker system prune --volumes: veri kaybı riski' : 'docker system prune --volumes: data loss risk'}</span>
+            </h5>
+            <p className="text-slate-300">
+              {isTr
+                ? "`--volumes` bayrağı kullanılmayan volume'ları da siler. Veritabanı verisi bu volume'larda tutulduğu için silme geri alınamaz; bu rehberde bilinçli olarak kullanılmıyor. Yer açmak isterseniz önce `docker volume ls` ile neyin silineceğini görün."
+                : 'The `--volumes` flag also deletes unused volumes, where database data lives — deletion is irreversible. It is intentionally omitted in this guide. If you need space, list `docker volume ls` first to see exactly what would be removed.'}
+            </p>
+          </div>
         </div>
       ),
     },
@@ -153,9 +169,9 @@ durum`}
             code={`# UFW Güvenlik Duvarını Kur ve Yapılandır
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
-sudo ufw allow 22/tcp comment 'SSH Portu'
-sudo ufw allow 80/tcp comment 'HTTP (Let's Encrypt SSL)'
-sudo ufw allow 443/tcp comment 'HTTPS (Web Trafiği)'
+sudo ufw allow 22/tcp comment "SSH Portu"
+sudo ufw allow 80/tcp comment "HTTP (Lets Encrypt SSL)"
+sudo ufw allow 443/tcp comment "HTTPS (Web Trafiği)"
 sudo ufw enable
 sudo ufw status verbose`}
           />
@@ -225,17 +241,28 @@ media.yourdomain.com {
               : 'Nextcloud delivers an enterprise-grade private alternative to Google Drive and Dropbox. Pairing it with PostgreSQL and Redis caching ensures sub-second responses.'}
           </p>
           <div className="space-y-2 text-xs text-slate-400">
-            <p>⚡ <strong>PostgreSQL:</strong> {isTr ? 'Yüzbinlerce dosya ve fotoğrafı milisaniyeler içinde indeksler.' : 'Indexes hundreds of thousands of files and assets in milliseconds.'}</p>
-            <p>⚡ <strong>Redis {isTr ? 'Önbellek' : 'Cache'}:</strong> {isTr ? 'Dosya kilitleme ve anlık kuyruk işlemlerini RAM üzerinde tutarak sunucuyu 5 kat hızlandırır.' : 'Keeps file transactional locks in memory, accelerating file ops by 5x.'}</p>
+            <p>⚡ <strong>PostgreSQL:</strong> {isTr ? 'Dosya meta verilerini ve kullanıcı hesaplarını ilişkisel veritabanında tutar; SQLite\'a göre çok kullanıcılı erişimde daha kararlıdır.' : 'Stores file metadata and user accounts in a relational database — more reliable than SQLite under multi-user access.'}</p>
+            <p>⚡ <strong>Redis {isTr ? 'Önbellek' : 'Cache'}:</strong> {isTr ? 'Dosya kilitleme ve oturum verilerini RAM\'de tutar, disk tabanlı kilitlemeye göre gecikmeyi azaltır. Kazanç; dosya sayısına, eşzamanlı kullanıcıya ve donanıma göre değişir.' : 'Keeps file locks and session data in memory, reducing latency versus disk-based locking. Gains depend on file count, concurrent users, and hardware.'}</p>
           </div>
           <CodeBlock
             isTr={isTr}
-            title={isTr ? 'XIVIZLEY CLI ile Tek Komutla Kurulum' : '1-Command Deployment via XIVIZLEY CLI'}
-            code={`# ${isTr ? "XIVIZLEY CLI ile Nextcloud'u tek komutla kurmak için:" : 'Deploy Nextcloud with 1 command via XIVIZLEY CLI:'}
-durum kur nextcloud
+            title={isTr ? 'Tek Komutla Kurulum (durum CLI veya npx)' : '1-Command Deployment (durum CLI or npx)'}
+            code={`# ${isTr ? '1) npm CLI — sunucuda Node.js 22.12+ gerekir' : '1) npm CLI — requires Node.js 22.12+ on the server'}
+npx xivizley install nextcloud
 
-# ${isTr ? 'Veya tuvalden Nextcloud + PostgreSQL + Redis\'i bağlayıp "Sunucuya Kur" butonuna basın!' : 'Or connect Nextcloud + PostgreSQL + Redis on the canvas and click Deploy!'}`}
+# ${isTr ? '2) Alternatif: durum CLI — Node.js gerekmez, root gerekir' : '2) Alternative: durum CLI — no Node.js needed, requires root'}
+sudo durum kur nextcloud
+
+# ${isTr ? '3) Veya tuvalden Nextcloud + PostgreSQL + Redis\'i bağlayıp "Sunucuya Kur" butonuna basın!' : '3) Or connect Nextcloud + PostgreSQL + Redis on the canvas and click Deploy!'}`}
           />
+          <div className="rounded-xl border border-indigo-500/30 bg-indigo-950/20 p-4 space-y-2 text-xs">
+            <h5 className="font-bold text-indigo-300">{isTr ? '💡 Hangi yolu seçmeliyim?' : '💡 Which path should I choose?'}</h5>
+            <p className="text-slate-300">
+              {isTr
+                ? '`npx xivizley install <app>` npm üzerinden çalışır, bu yüzden sunucuda Node.js 22.12 veya üzeri kurulu olmalıdır (CLI bu sürümü isteyen commander 15 ve @clack/prompts bağımlılıklarını kullanır). Node.js kurmak istemiyorsanız `durum` CLI\'ı aynı işi yapar; tek seferlik kurulumu 1. Bölüm\'deki `curl -sSL https://xivizley.com.tr/durum | bash` komutudur ve root yetkisi ister.'
+                : '`npx xivizley install <app>` runs through npm, so the server needs Node.js 22.12 or newer (the CLI depends on commander 15 and @clack/prompts, which declare that engine). If you prefer not to install Node.js, the `durum` CLI does the same job; install it once with `curl -sSL https://xivizley.com.tr/durum | bash` (Chapter 1) and run it as root.'}
+            </p>
+          </div>
 
           {/* Trusted Domain Error Box */}
           <div className="rounded-2xl border border-amber-500/40 bg-amber-950/20 p-4 space-y-3">
@@ -265,7 +292,7 @@ docker exec -u www-data nextcloud php occ config:system:set trusted_domains 1 --
                   : '💡 To allow a specific domain only (e.g. cloud.yourdomain.com):'}
               </p>
               <pre className="p-2.5 rounded-lg bg-[#08090E] border border-slate-800 text-indigo-300 font-mono text-[11px] overflow-x-auto selection:bg-indigo-500 selection:text-white">
-                docker exec -u www-data nextcloud php occ config:system:set trusted_domains 2 --value="bulut.alanadiniz.com"
+                {'docker exec -u www-data nextcloud php occ config:system:set trusted_domains 2 --value="bulut.alanadiniz.com"'}
               </pre>
               <p className="text-[10px] text-slate-500">
                 {isTr
@@ -308,8 +335,8 @@ docker exec -u www-data nextcloud php occ config:system:set trusted_domains 1 --
         <div className="space-y-4 text-slate-300 leading-relaxed text-sm">
           <p>
             {isTr
-              ? 'PaperMC, standart Vanilla Minecraft sunucularına göre %300 daha yüksek performans ve düşük gecikme (TPS: 20.0) sunan en popüler sunucu çekirdeğidir.'
-              : 'PaperMC is the industry-standard server fork delivering rock-solid 20.0 TPS and up to 300% better optimization than Vanilla Minecraft.'}
+              ? 'PaperMC, Vanilla Minecraft sunucusunun performans odaklı çekirdeğidir: chunk yükleme ve entity işleme optimizasyonları sayesinde aynı donanımda daha yüksek TPS hedefler. (Kazanç donanıma, dünya boyutuna ve eklenti yüküne göre değişir; resmî bir yüzde taahhüdü yoktur.)'
+              : 'PaperMC is a performance-focused Minecraft server fork: chunk loading and entity processing optimizations aim for higher TPS on the same hardware. (Gains depend on hardware, world size, and plugin load; no official percentage is guaranteed.)'}
           </p>
           <div className="space-y-2 text-xs text-slate-400">
             <p>🔌 <strong>ViaVersion & ViaBackwards:</strong> {isTr ? '1.8 ile 1.21+ arasındaki tüm oyuncuların aynı sunucuya girmesini sağlar.' : 'Enables players from 1.8 through 1.21+ to connect to the same server seamlessly.'}</p>
@@ -320,11 +347,11 @@ docker exec -u www-data nextcloud php occ config:system:set trusted_domains 1 --
             isTr={isTr}
             title={isTr ? 'Minecraft Port Yönlendirme (Port Forwarding)' : 'Minecraft Port Forwarding Configuration'}
             code={`# ${isTr ? 'Minecraft varsayılan portunu açın' : 'Open Minecraft default game port'}
-ufw allow 25565/tcp
-ufw allow 25565/udp
+sudo ufw allow 25565/tcp
+sudo ufw allow 25565/udp
 
-# ${isTr ? 'Sunucuyu XIVIZLEY CLI ile başlatın' : 'Launch the server with XIVIZLEY CLI'}
-durum kur minecraft`}
+# ${isTr ? 'Sunucuyu durum CLI ile kurun (root gerekir)' : 'Install the server via the durum CLI (requires root)'}
+sudo durum kur minecraft`}
           />
         </div>
       ),
@@ -358,21 +385,27 @@ durum kur minecraft`}
     {
       id: 'macos-menubar',
       category: 'tools',
-      title: isTr ? '🍏 8. Bölüm: macOS Menubar & Terminal Canlı İzleme Aracı' : '🍏 Chapter 8: macOS Menubar & Terminal Live Monitor',
+      title: isTr ? '🍏 8. Bölüm: macOS & Terminal Canlı İzleme (SSH + durum CLI)' : '🍏 Chapter 8: macOS & Terminal Live Monitor (SSH + durum CLI)',
       icon: Cpu,
       badge: isTr ? 'Mac & CLI' : 'Mac & CLI',
       content: (
         <div className="space-y-4 text-slate-300 leading-relaxed text-sm">
           <p>
             {isTr
-              ? "MacBook veya Linux bilgisayarınızın menü çubuğundan veya terminalinden VDS'lerinizin CPU, RAM, Disk kullanımını canlı izlemek için hazırladığımız hafif aracı kullanabilirsiniz."
-              : 'Monitor CPU, RAM, and Disk metrics across all your VDS servers directly from your macOS menubar or terminal.'}
+              ? "VDS'inize kurduğunuz `durum` CLI'ı CPU, RAM ve disk kullanımını tek komutla raporlar. macOS veya Windows'tan SSH ile bağlanıp aynı komutu çalıştırabilirsiniz; ayrı bir masaüstü uygulaması kurmanız gerekmez. (durum CLI sunucu tarafında, Linux üzerinde çalışır.)"
+              : "The `durum` CLI you install on your VDS reports CPU, RAM, and disk usage with a single command. From macOS or Windows, connect over SSH and run the same command — no separate desktop app is required. (The durum CLI runs server-side, on Linux.)"}
           </p>
           <CodeBlock
             isTr={isTr}
-            title={isTr ? 'MacBook / Linux Canlı İzleyici Tek Komut Kurulumu' : 'MacBook / Linux Live Monitor 1-Line Setup'}
-            code={`# ${isTr ? 'VDS durumunu anında ekrana basan CLI izleyici' : 'Instant live VDS telemetry tool'}
-curl -sSL https://xivizley.com.tr/durum | bash`}
+            title={isTr ? 'VDS Canlı İzleyici Kurulumu (sunucuda)' : 'VDS Live Monitor Setup (on the server)'}
+            code={`# ${isTr ? "Sunucuda durum CLI'ı kurun (tek seferlik)" : 'Install the durum CLI on the server (one-time)'}
+curl -sSL https://xivizley.com.tr/durum | bash
+
+# ${isTr ? 'Sunucuda durum raporu' : 'Status report on the server'}
+sudo durum
+
+# ${isTr ? 'macOS/Windows: SSH ile uzaktan aynı raporu alın' : 'macOS/Windows: fetch the same report over SSH'}
+ssh root@SUNUCU_IP "durum"`}
           />
         </div>
       ),
@@ -399,8 +432,8 @@ curl -sSL https://xivizley.com.tr/durum | bash`}
         </h1>
         <p className="max-w-2xl mx-auto text-sm sm:text-base text-slate-400 leading-relaxed mb-6">
           {isTr
-            ? 'Kendi VDS veya ev sunucunuzu kurun, Docker ile 150 servisi yönetin, Cloudflare ile alan adı bağlayın ve verilerinizi güvence altına alın.'
-            : 'Deploy your own VDS or home server, manage 150 Docker services, connect domains with Cloudflare, and secure your data.'}
+            ? `Kendi VDS veya ev sunucunuzu kurun, Docker ile ${PLATFORM_STATS.totalModules} servisi yönetin, Cloudflare ile alan adı bağlayın ve verilerinizi güvence altına alın.`
+            : `Deploy your own VDS or home server, manage ${PLATFORM_STATS.totalModules} Docker services, connect domains with Cloudflare, and secure your data.`}
         </p>
 
         <div className="flex items-center justify-center gap-3 mb-8">
@@ -486,6 +519,9 @@ curl -sSL https://xivizley.com.tr/durum | bash`}
 
       {/* Main Content Layout */}
       <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-8">
+        <div className="mb-8 overflow-hidden rounded-2xl border border-slate-800/80">
+          <InfraPartnerBar placement="guide-top" className="border-0 bg-transparent" />
+        </div>
         <div className="space-y-8">
           {filteredSections.map((sec) => {
             const Icon = sec.icon;
@@ -537,8 +573,8 @@ curl -sSL https://xivizley.com.tr/durum | bash`}
       <footer className="border-t border-slate-800/80 bg-[#08090e] py-8 px-4 sm:px-8 text-xs text-slate-500 text-center">
         <p>
           {isTr
-            ? 'XIVIZLEY OS © 2026 — Açık Kaynak Homelab & Sunucu Mimarı Platformu • https://xivizley.com.tr'
-            : 'XIVIZLEY OS © 2026 — Open Source Homelab & Server Architect Platform • https://xivizley.com.tr'}
+            ? 'XIVIZLEY © 2026 — Açık Kaynak Homelab & Sunucu Mimarı Platformu • https://xivizley.com.tr'
+            : 'XIVIZLEY © 2026 — Open Source Homelab & Server Architect Platform • https://xivizley.com.tr'}
         </p>
       </footer>
     </div>

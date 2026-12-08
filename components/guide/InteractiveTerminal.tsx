@@ -18,9 +18,9 @@ export function InteractiveTerminal() {
   const [input, setInput] = useState('');
   const [history, setHistory] = useState<HistoryItem[]>([
     {
-      command: 'xivizley durum',
+      command: 'durum',
       output: [
-        '🔍 XIVIZLEY Aurora CLI v3.2.2 Engine — Sunucu Durumu',
+        '🔍 XIVIZLEY durum CLI v2.3 — Sunucu Durumu',
         '------------------------------------------------',
         '✅ Docker Engine: v26.1.4 (Ubuntu 22.04 LTS)',
         '🌐 Nginx Proxy Manager [80:8080, 443:8443] — RUNNING (Up 3 days)',
@@ -28,7 +28,7 @@ export function InteractiveTerminal() {
         '☁️ Nextcloud 28        [8080:8080]         — RUNNING (Up 3 days)',
         '📊 Uptime Kuma          [3001:3001]         — RUNNING (Up 3 days)',
         '------------------------------------------------',
-        '💡 İpucu: Komut simülatöründe "xivizley kur nextcloud" veya "xivizley kur minecraft" deneyin.',
+        '💡 İpucu: Komut simülatöründe "durum kur nextcloud" veya "durum kur minecraft" deneyin.',
       ],
       type: 'success',
     },
@@ -45,7 +45,14 @@ export function InteractiveTerminal() {
     const raw = cmdStr.trim();
     if (!raw) return;
 
-    const lower = raw.toLowerCase();
+    // Tek komut dili: 'durum' CLI (kanonik). Geriye dönük uyumluluk için
+    // 'xivizley kur <app>' / 'npx xivizley install <app>' aynı komuta çevrilir.
+    const cleaned = raw.replace(/^sudo\s+/i, '');
+    const lower = cleaned
+      .replace(/^npx\s+/i, '')
+      .replace(/^xivizley\s+(kur|install)\s+/i, 'durum kur ')
+      .replace(/^xivizley\s+durum\b/i, 'durum')
+      .toLowerCase();
     let responseLines: string[] = [];
     let type: HistoryItem['type'] = 'info';
 
@@ -57,14 +64,15 @@ export function InteractiveTerminal() {
 
     if (lower === 'help' || lower === 'yardim' || lower === 'yardım') {
       responseLines = [
-        '📌 XIVIZLEY CLI Simülatör Komutları:',
-        '  - xivizley durum          : Çalışan sunucu ve konteyner durumunu gösterir.',
-        '  - xivizley kur nextcloud  : Nextcloud + PostgreSQL + Redis stack paketini simüle eder.',
-        '  - xivizley kur minecraft  : Minecraft PaperMC 1.21.4 sunucu kurulumunu başlatır.',
-        '  - xivizley kur jellyfin   : Jellyfin 4K Medya Sunucusu kurulumunu simüle eder.',
-        '  - clear                   : Terminal ekranını temizler.',
+        '📌 XIVIZLEY durum CLI Simülatör Komutları:',
+        '  - durum                        : Çalışan sunucu ve konteyner durum raporu.',
+        '  - durum kur nextcloud          : Nextcloud + PostgreSQL + Redis stack kurulumu.',
+        '  - durum kur minecraft          : Minecraft PaperMC sunucu kurulumu.',
+        '  - durum kur jellyfin           : Jellyfin medya sunucusu kurulumu.',
+        '  - npx xivizley install <app>   : Aynı kurulumu npm CLI ile yapar.',
+        '  - clear                        : Terminal ekranını temizler.',
       ];
-    } else if (lower.startsWith('xivizley kur nextcloud')) {
+    } else if (lower.startsWith('durum kur nextcloud')) {
       type = 'success';
       responseLines = [
         '🚀 XIVIZLEY Smart Deployer: Nextcloud Stack',
@@ -76,7 +84,7 @@ export function InteractiveTerminal() {
         '------------------------------------------',
         '✨ Başarılı! Nextcloud 28 sunucunuz hazır: http://sunucu_ip:8080',
       ];
-    } else if (lower.startsWith('xivizley kur minecraft')) {
+    } else if (lower.startsWith('durum kur minecraft')) {
       type = 'success';
       responseLines = [
         '⛏️ XIVIZLEY Minecraft PaperMC 1.21.4 Deployer',
@@ -88,7 +96,7 @@ export function InteractiveTerminal() {
         '------------------------------------------',
         '🎮 Minecraft Sunucunuz 20 TPS ile Hazır! IP: sunucu_ip:25565',
       ];
-    } else if (lower.startsWith('xivizley kur jellyfin')) {
+    } else if (lower.startsWith('durum kur jellyfin')) {
       type = 'success';
       responseLines = [
         '🎬 XIVIZLEY Jellyfin 4K Media Stack',
@@ -99,10 +107,24 @@ export function InteractiveTerminal() {
         '------------------------------------------',
         '🎉 Jellyfin 4K Sinemanız Hazır: http://sunucu_ip:8096',
       ];
-    } else if (lower.startsWith('xivizley durum') || lower === 'durum') {
+    } else if (lower === 'durum kur' || lower.startsWith('durum kur ')) {
+      const app = cleaned.replace(/^durum kur\s*/i, '').trim();
+      type = 'warning';
+      responseLines = [
+        `⚠️ Simülatörde "${app}" için hazır senaryo yok.`,
+        'Gerçek durum CLI desteklenenler: nextcloud, jellyfin, vaultwarden, adguard-home, uptime-kuma, minecraft',
+        'Deneyin: durum kur nextcloud | durum kur jellyfin | durum kur minecraft',
+      ];
+    } else if (lower.startsWith('durum ')) {
+      type = 'info';
+      responseLines = [
+        `ℹ️ Simülatör yalnızca "durum" ve "durum kur <app>" senaryolarını içerir ("${raw.trim()}" canlandırılmıyor).`,
+        'Gerçek CLI komutları: durum, durum loglar, durum kur <app>, durum baslat, durum durdur, durum yeniden-baslat, durum temizle, durum guncelle',
+      ];
+    } else if (lower === 'durum') {
       type = 'success';
       responseLines = [
-        '🔍 XIVIZLEY Aurora CLI v3.2.2 Engine — Sunucu Durumu',
+        "🔍 XIVIZLEY durum CLI v2.3 — Sunucu Durumu",
         '------------------------------------------------',
         '✅ Docker Engine: v26.1.4 (Ubuntu 22.04 LTS)',
         '🌐 Nginx Proxy Manager [80:8080, 443:8443] — RUNNING (Up 3 days)',
@@ -115,16 +137,16 @@ export function InteractiveTerminal() {
       responseLines = [
         '🔐 Nextcloud Trusted Domain (Güvenilmeyen Etki Alanı) Çözümü:',
         '------------------------------------------------------------',
-        '⚡ Sunucu terminalinizde çalıştıracağınız TEK komut:',
-        'docker exec -u www-data nextcloud php occ config:system:set trusted_domains 1 --value="*"',
+        '⚡ Sunucu terminalinizde çalıştıracağınız komut (kendi IP/domaininizi yazın):',
+        'docker exec -u www-data nextcloud php occ config:system:set trusted_domains 1 --value="SUNUCU_IP_VEYA_DOMAIN"',
         '------------------------------------------------------------',
-        '✨ Sayfayı yenileyin; Nextcloud artık tüm IP ve domainlerden erişime açık!',
+        '✨ Sayfayı yenileyin; Nextcloud artık bu adresten erişilebilir olur.',
       ];
     } else {
       type = 'warning';
       responseLines = [
         `⚠️ Tanınmayan komut: "${raw}"`,
-        'Mevcut komutları görmek için "help" veya "xivizley durum" yazabilirsiniz.',
+        'Mevcut komutları görmek için "help" veya "durum" yazabilirsiniz.',
       ];
     }
 
@@ -203,7 +225,7 @@ export function InteractiveTerminal() {
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="komut yazın (örn: xivizley kur minecraft)..."
+            placeholder="komut yazın (örn: durum kur minecraft)..."
             className="flex-1 bg-transparent text-slate-100 placeholder-slate-600 focus:outline-none font-mono text-xs"
           />
         </form>
@@ -214,28 +236,28 @@ export function InteractiveTerminal() {
       <div className="border-t border-slate-800/80 bg-[#0e111a] p-3 flex flex-wrap items-center gap-2 text-[11px]">
         <span className="text-slate-500 font-sans font-medium">Hızlı Deneme:</span>
         <button
-          onClick={() => handleCommand('xivizley kur nextcloud')}
+          onClick={() => handleCommand('durum kur nextcloud')}
           className="rounded-lg border border-slate-800 bg-[#131724] hover:bg-slate-800 px-2.5 py-1 text-slate-300 hover:text-cyan-300 transition-colors"
         >
-          ☁️ xivizley kur nextcloud
+          ☁️ durum kur nextcloud
         </button>
         <button
-          onClick={() => handleCommand('xivizley kur minecraft')}
+          onClick={() => handleCommand('durum kur minecraft')}
           className="rounded-lg border border-slate-800 bg-[#131724] hover:bg-slate-800 px-2.5 py-1 text-slate-300 hover:text-emerald-300 transition-colors"
         >
-          ⛏️ xivizley kur minecraft
+          ⛏️ durum kur minecraft
         </button>
         <button
-          onClick={() => handleCommand('xivizley kur jellyfin')}
+          onClick={() => handleCommand('durum kur jellyfin')}
           className="rounded-lg border border-slate-800 bg-[#131724] hover:bg-slate-800 px-2.5 py-1 text-slate-300 hover:text-purple-300 transition-colors"
         >
-          🎬 xivizley kur jellyfin
+          🎬 durum kur jellyfin
         </button>
         <button
-          onClick={() => handleCommand('xivizley durum')}
+          onClick={() => handleCommand('durum')}
           className="rounded-lg border border-slate-800 bg-[#131724] hover:bg-slate-800 px-2.5 py-1 text-slate-300 hover:text-amber-300 transition-colors"
         >
-          🔍 xivizley durum
+          🔍 durum
         </button>
       </div>
     </div>

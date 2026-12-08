@@ -42,6 +42,7 @@ import {
   Wand2,
   Package,
   ExternalLink,
+  Zap,
 } from 'lucide-react';
 import { toPng, toSvg } from 'html-to-image';
 import { auditStackSecurity, generateSecureSecret } from '@/lib/utils/securityAuditor';
@@ -71,22 +72,26 @@ const QUICK_PRESETS = [
   { templateId: 'vaultwarden', moduleId: 'vaultwarden', emoji: '🔐', label: 'Vaultwarden' },
 ];
 
-// ─── Export Buttons ──────────────────────────────────────────
+// ─── Floating Canvas Command Dock (Bottom Center, Zero-Overlap) ──────────────
 
-function ExportButtons({
-  hasNodes,
-  onOpenStoryCard,
-}: {
+interface CanvasBottomDockProps {
   hasNodes: boolean;
+  securityAudit: ReturnType<typeof auditStackSecurity>;
+  onAutoHarden: () => void;
   onOpenStoryCard?: () => void;
-}) {
+}
+
+function CanvasBottomDock({
+  hasNodes,
+  securityAudit,
+  onAutoHarden,
+  onOpenStoryCard,
+}: CanvasBottomDockProps) {
   const { nodes, edges } = useArchitectStore();
   const [isZipping, setIsZipping] = useState(false);
   const lang = useI18nStore((s) => s.lang);
   const isTr = lang === 'tr';
   const isPt = lang === 'pt';
-
-  if (!hasNodes) return null;
 
   const download = (dataUrl: string, filename: string) => {
     const a = document.createElement('a');
@@ -99,7 +104,7 @@ function ExportButtons({
     const el = document.querySelector<HTMLElement>('.react-flow__viewport');
     if (!el) return;
     try {
-      const dataUrl = await toPng(el, { backgroundColor: '#0a0f1a', quality: 0.95 });
+      const dataUrl = await toPng(el, { backgroundColor: '#090514', quality: 0.95 });
       download(dataUrl, `xivizley-${Date.now()}.png`);
     } catch (e) {
       console.error('PNG export failed', e);
@@ -110,7 +115,7 @@ function ExportButtons({
     const el = document.querySelector<HTMLElement>('.react-flow__viewport');
     if (!el) return;
     try {
-      const dataUrl = await toSvg(el, { backgroundColor: '#0a0f1a' });
+      const dataUrl = await toSvg(el, { backgroundColor: '#090514' });
       download(dataUrl, `xivizley-${Date.now()}.svg`);
     } catch (e) {
       console.error('SVG export failed', e);
@@ -137,45 +142,100 @@ function ExportButtons({
   };
 
   return (
-    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 rounded-2xl liquid-glass p-1.5 ring-1 ring-cyan-500/25 shadow-2xl">
+    <div className="pointer-events-auto absolute bottom-3 inset-x-0 mx-auto w-max z-20 flex items-center gap-1 sm:gap-1.5 rounded-[2px] border border-[#2B1A42] bg-[#0D0719]/95 backdrop-blur-md p-1 shadow-2xl max-w-[calc(100%-2rem)] overflow-x-auto scrollbar-none font-mono">
+      {/* Live Security Pod (when nodes exist) */}
+      {hasNodes && (
+        <>
+          <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] bg-[#120A21] border border-[#2B1A42] select-none shrink-0">
+            <div
+              className={cn(
+                'flex h-5 w-5 items-center justify-center rounded-[1px] font-bold text-[10px] shadow-inner',
+                securityAudit.score >= 85
+                  ? 'bg-emerald-950/70 text-emerald-400 border border-emerald-500/40'
+                  : securityAudit.score >= 60
+                  ? 'bg-amber-950/70 text-amber-400 border border-amber-500/40'
+                  : 'bg-rose-950/70 text-rose-400 border border-rose-500/40'
+              )}
+            >
+              {securityAudit.grade}
+            </div>
+            <div className="flex items-center gap-1 text-[10.5px]">
+              <Shield className="h-3 w-3 text-[#C084FC]" />
+              <span className="hidden md:inline text-[#8B7D9E]">{isTr ? 'Güvenlik:' : isPt ? 'Segurança:' : 'Security:'}</span>
+              <span
+                className={cn(
+                  'font-bold',
+                  securityAudit.score >= 85
+                    ? 'text-emerald-400'
+                    : securityAudit.score >= 60
+                    ? 'text-amber-400'
+                    : 'text-rose-400'
+                )}
+              >
+                %{securityAudit.score}
+              </span>
+            </div>
+            {securityAudit.issues.some((i) => i.autoFixable) && (
+              <button
+                onClick={onAutoHarden}
+                className="ml-1 flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-[#8B5CF6] hover:bg-[#7C3AED] text-[10px] font-bold text-white transition-all active:scale-95 shadow-sm"
+                title={isTr ? 'Zayıf parolaları otomatik sağlamlaştır' : 'Auto harden weak passwords'}
+              >
+                <Wand2 className="h-2.5 w-2.5" />
+                <span className="hidden md:inline">{isTr ? 'Sağlamlaştır' : 'Harden'}</span>
+              </button>
+            )}
+          </div>
+
+          <div className="h-4 w-px bg-[#2B1A42] shrink-0" />
+        </>
+      )}
+
       {/* 9:16 Story Card Generator */}
       <button
         onClick={onOpenStoryCard}
-        className="flex h-7 items-center gap-1.5 px-3 rounded-xl text-[10px] font-extrabold bg-gradient-to-r from-pink-500/20 via-purple-500/20 to-cyan-500/20 text-pink-300 hover:text-white border border-pink-500/40 hover:border-pink-400 hover:shadow-lg hover:shadow-pink-500/20 transition-all active:scale-95"
-        title={isTr ? 'Instagram Story Formatında (9:16) Self-Host Kimlik Kartı Oluştur' : isPt ? 'Criar Cartão de Identidade Self-Host (9:16) formato Story' : 'Create 9:16 Story Card Self-Host ID'}
+        className="flex h-7 items-center gap-1.5 px-2.5 rounded-[2px] border border-[#2B1A42] bg-[#120A21] text-[10px] font-bold text-[#F5F3FF] hover:border-[#8B5CF6] hover:bg-[#1E1235] transition-all active:scale-95 shadow-sm shrink-0"
+        title={isTr ? 'Instagram Story Formatında (9:16) Self-Host Kimlik Kartı' : '9:16 Self-Host Story Card'}
       >
-        <Sparkles className="h-3.5 w-3.5 text-pink-400" />
-        <span>{isTr ? '📸 Story Kartı' : isPt ? '📸 Cartão Story' : '📸 Story Card'}</span>
+        <Sparkles className="h-3 w-3 text-[#C084FC]" />
+        <span>{isTr ? 'Story' : isPt ? 'Story' : 'Story'}</span>
       </button>
 
-      <div className="h-4 w-px bg-white/10" />
+      <div className="h-4 w-px bg-[#2B1A42] shrink-0" />
 
+      {/* PNG */}
       <button
         onClick={handlePng}
-        className="flex h-7 items-center gap-1.5 px-2.5 rounded-xl text-[10px] font-semibold text-slate-300 hover:bg-cyan-500/10 hover:text-cyan-300 transition-all active:scale-95"
-        title={isTr ? 'PNG olarak indir' : isPt ? 'Baixar como PNG' : 'Download as PNG'}
+        className="flex h-7 items-center gap-1 px-2 rounded-[2px] border border-[#2B1A42] bg-[#120A21] text-[10px] font-semibold text-[#A19BAF] hover:border-[#8B5CF6] hover:text-[#F5F3FF] transition-all active:scale-95 shrink-0"
+        title={isTr ? 'PNG olarak indir' : 'Download as PNG'}
       >
-        <ImageDown className="h-3.5 w-3.5 text-cyan-400" />
-        PNG
+        <ImageDown className="h-3 w-3 text-[#8B5CF6]" />
+        <span>PNG</span>
       </button>
-      <div className="h-4 w-px bg-white/10" />
+
+      <div className="h-4 w-px bg-[#2B1A42] shrink-0" />
+
+      {/* SVG */}
       <button
         onClick={handleSvg}
-        className="flex h-7 items-center gap-1.5 px-2.5 rounded-xl text-[10px] font-semibold text-slate-300 hover:bg-purple-500/10 hover:text-purple-300 transition-all active:scale-95"
-        title={isTr ? 'SVG olarak indir' : isPt ? 'Baixar como SVG' : 'Download as SVG'}
+        className="flex h-7 items-center gap-1 px-2 rounded-[2px] border border-[#2B1A42] bg-[#120A21] text-[10px] font-semibold text-[#A19BAF] hover:border-[#8B5CF6] hover:text-[#F5F3FF] transition-all active:scale-95 shrink-0"
+        title={isTr ? 'SVG olarak indir' : 'Download as SVG'}
       >
-        <FileCode2 className="h-3.5 w-3.5 text-purple-400" />
-        SVG
+        <FileCode2 className="h-3 w-3 text-[#A78BFA]" />
+        <span>SVG</span>
       </button>
-      <div className="h-4 w-px bg-white/10" />
+
+      <div className="h-4 w-px bg-[#2B1A42] shrink-0" />
+
+      {/* ZIP */}
       <button
         onClick={handleZip}
         disabled={isZipping}
-        className="flex h-7 items-center gap-1.5 px-2.5 rounded-xl text-[10px] font-semibold text-emerald-300 hover:bg-emerald-950/40 hover:text-emerald-200 transition-all active:scale-95 disabled:opacity-50"
-        title={isTr ? "Tüm stack'i (docker-compose, .env, setup.sh, README) tek tıkla ZIP olarak indir" : isPt ? "Baixar stack completo (docker-compose, .env, setup.sh, README) em ZIP" : "Download full stack (docker-compose, .env, setup.sh, README) as ZIP"}
+        className="flex h-7 items-center gap-1 px-2.5 rounded-[2px] border border-[#2B1A42] bg-[#1E1235] text-[10px] font-bold text-[#C084FC] hover:border-[#8B5CF6] hover:text-[#F5F3FF] transition-all active:scale-95 disabled:opacity-50 shrink-0"
+        title={isTr ? "Tüm mimariyi tek tıkla ZIP olarak indir" : "Download full stack as ZIP"}
       >
-        <Package className="h-3.5 w-3.5 text-emerald-400" />
-        <span>{isZipping ? (isTr ? 'Paketleniyor...' : isPt ? 'Empacotando...' : 'Zipping...') : 'Stack .ZIP'}</span>
+        <Package className="h-3 w-3 text-[#8B5CF6]" />
+        <span>{isZipping ? (isTr ? 'Paketleniyor...' : 'Zipping...') : 'Stack .ZIP'}</span>
       </button>
     </div>
   );
@@ -198,6 +258,8 @@ function CanvasToolbar({ onOpenStackPacks }: { onOpenStackPacks?: () => void }) 
   const toggleSnapToGrid = useArchitectStore((s) => s.toggleSnapToGrid);
   const autoLayout = useArchitectStore((s) => s.autoLayout);
   const nodes = useArchitectStore((s) => s.nodes);
+  const isSimulating = useArchitectStore((s) => s.isSimulating);
+  const toggleSimulation = useArchitectStore((s) => s.toggleSimulation);
   const selectedNodeId = useArchitectStore((s) => s.selectedNodeId);
   const hasSelection = useArchitectStore((s) => s.nodes.some((n) => n.selected) || Boolean(selectedNodeId));
   const [showShortcuts, setShowShortcuts] = useState(false);
@@ -211,42 +273,42 @@ function CanvasToolbar({ onOpenStackPacks }: { onOpenStackPacks?: () => void }) 
   }, [fitView]);
 
   return (
-    <>
-      <div className="absolute top-4 left-4 z-20 flex items-center gap-1 rounded-2xl liquid-glass p-1.5 ring-1 ring-cyan-500/25 shadow-2xl">
+    <div className="relative min-w-0 max-w-full">
+      <div className="pointer-events-auto flex flex-nowrap items-center gap-1 rounded-[2px] border border-[#2B1A42] bg-[#0D0719]/95 backdrop-blur-md p-1 shadow-2xl max-w-full overflow-x-auto scrollbar-none @min-[480px]:flex-wrap @min-[480px]:overflow-visible font-mono">
         {/* Studio HUD Badge Pod */}
-        <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-cyan-500/10 border border-cyan-500/25 text-[10px] font-mono font-bold text-cyan-300 mr-0.5 select-none">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-400 shadow-[0_0_8px_#22d3ee]" />
+        <div className="hidden 2xl:flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] bg-[#120A21] border border-[#2B1A42] text-[10px] font-mono font-bold text-[#C084FC] mr-0.5 select-none shrink-0">
+          <span className="relative flex h-1.5 w-1.5">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#8B5CF6] opacity-75" />
+            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#8B5CF6]" />
           </span>
           <span>STUDIO</span>
         </div>
 
-        <div className="hidden xl:block h-4 w-px bg-white/10" />
+        <div className="hidden 2xl:block h-4 w-px bg-[#2B1A42] shrink-0" />
 
-        {/* Live VDS Cluster Telemetry Radar Pill */}
-        <div className="hidden md:block">
+        {/* Live VDS Cluster Telemetry Radar Pill (Wide Desktop) */}
+        <div className="hidden xl:block shrink-0">
           <ClusterTelemetryRadar />
         </div>
 
-        <div className="hidden md:block h-4 w-px bg-white/10" />
+        <div className="hidden xl:block h-4 w-px bg-[#2B1A42] shrink-0" />
 
         {/* Live XIVIZLEY Pulse Telemetry HUD */}
-        <div className="hidden sm:block">
+        <div className="hidden lg:block shrink-0">
           <PulseTelemetryPill />
         </div>
 
-        <div className="hidden sm:block h-4 w-px bg-white/10" />
+        <div className="hidden lg:block h-4 w-px bg-[#2B1A42] shrink-0" />
 
         {/* Undo */}
         <button
           onClick={undo}
           disabled={!canUndo}
           className={cn(
-            'flex h-7 w-7 items-center justify-center rounded-xl transition-all',
+            'flex h-7 w-7 items-center justify-center rounded-[2px] border border-transparent transition-all shrink-0',
             canUndo
-              ? 'text-slate-300 hover:bg-slate-800 hover:text-indigo-300 active:scale-95'
-              : 'text-slate-700 cursor-not-allowed opacity-40'
+              ? 'text-[#A19BAF] hover:bg-[#1E1235] hover:text-[#F5F3FF] hover:border-[#8B5CF6] active:scale-95'
+              : 'text-[#8B7D9E]/30 cursor-not-allowed opacity-40'
           )}
           title={isTr ? 'Geri Al (Ctrl+Z)' : isPt ? 'Desfazer (Ctrl+Z)' : 'Undo (Ctrl+Z)'}
           aria-label={isTr ? 'Geri Al' : isPt ? 'Desfazer' : 'Undo'}
@@ -259,10 +321,10 @@ function CanvasToolbar({ onOpenStackPacks }: { onOpenStackPacks?: () => void }) 
           onClick={redo}
           disabled={!canRedo}
           className={cn(
-            'flex h-7 w-7 items-center justify-center rounded-xl transition-all',
+            'flex h-7 w-7 items-center justify-center rounded-[2px] border border-transparent transition-all shrink-0',
             canRedo
-              ? 'text-slate-300 hover:bg-slate-800 hover:text-indigo-300 active:scale-95'
-              : 'text-slate-700 cursor-not-allowed opacity-40'
+              ? 'text-[#A19BAF] hover:bg-[#1E1235] hover:text-[#F5F3FF] hover:border-[#8B5CF6] active:scale-95'
+              : 'text-[#8B7D9E]/30 cursor-not-allowed opacity-40'
           )}
           title={isTr ? 'İleri Al (Ctrl+Shift+Z / Ctrl+Y)' : isPt ? 'Refazer (Ctrl+Shift+Z / Ctrl+Y)' : 'Redo (Ctrl+Shift+Z / Ctrl+Y)'}
           aria-label={isTr ? 'İleri Al' : isPt ? 'Refazer' : 'Redo'}
@@ -270,17 +332,17 @@ function CanvasToolbar({ onOpenStackPacks }: { onOpenStackPacks?: () => void }) 
           <Redo2 className="h-3.5 w-3.5" />
         </button>
 
-        <div className="h-4 w-px bg-slate-800" />
+        <div className="h-4 w-px bg-[#2B1A42] shrink-0" />
 
         {/* Duplicate Selected */}
         <button
           onClick={duplicateSelected}
           disabled={!hasSelection}
           className={cn(
-            'flex h-7 w-7 items-center justify-center rounded-xl transition-all',
+            'flex h-7 w-7 items-center justify-center rounded-[2px] border border-transparent transition-all shrink-0',
             hasSelection
-              ? 'text-slate-300 hover:bg-slate-800 hover:text-indigo-300 active:scale-95'
-              : 'text-slate-700 cursor-not-allowed opacity-40'
+              ? 'text-[#A19BAF] hover:bg-[#1E1235] hover:text-[#F5F3FF] hover:border-[#8B5CF6] active:scale-95'
+              : 'text-[#8B7D9E]/30 cursor-not-allowed opacity-40'
           )}
           title={isTr ? 'Seçiliyi Çoğalt (Ctrl+D)' : isPt ? 'Duplicar Seleção (Ctrl+D)' : 'Duplicate Selected (Ctrl+D)'}
           aria-label={isTr ? 'Seçiliyi Çoğalt' : isPt ? 'Duplicar Seleção' : 'Duplicate Selected'}
@@ -293,10 +355,10 @@ function CanvasToolbar({ onOpenStackPacks }: { onOpenStackPacks?: () => void }) 
           onClick={deleteSelected}
           disabled={!hasSelection}
           className={cn(
-            'flex h-7 w-7 items-center justify-center rounded-xl transition-all',
+            'flex h-7 w-7 items-center justify-center rounded-[2px] border border-transparent transition-all shrink-0',
             hasSelection
-              ? 'text-slate-300 hover:bg-red-950/40 hover:text-red-400 active:scale-95'
-              : 'text-slate-700 cursor-not-allowed opacity-40'
+              ? 'text-[#A19BAF] hover:bg-rose-950/40 hover:text-rose-400 hover:border-rose-500/50 active:scale-95'
+              : 'text-[#8B7D9E]/30 cursor-not-allowed opacity-40'
           )}
           title={isTr ? 'Sil (Delete / Backspace)' : isPt ? 'Excluir (Delete / Backspace)' : 'Delete (Delete / Backspace)'}
           aria-label={isTr ? 'Seçiliyi Sil' : isPt ? 'Excluir Seleção' : 'Delete Selected'}
@@ -304,22 +366,46 @@ function CanvasToolbar({ onOpenStackPacks }: { onOpenStackPacks?: () => void }) 
           <Trash2 className="h-3.5 w-3.5" />
         </button>
 
-        <div className="h-4 w-px bg-slate-800" />
+        <div className="h-4 w-px bg-[#2B1A42] shrink-0" />
 
         {/* Snap to Grid */}
         <button
           onClick={toggleSnapToGrid}
           className={cn(
-            'flex h-7 items-center gap-1 px-2.5 rounded-xl text-[10px] font-semibold transition-all',
+            'flex h-7 items-center gap-1 px-2 rounded-[2px] text-[10px] font-semibold transition-all shrink-0 border',
             snapToGrid
-              ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-              : 'text-slate-500 hover:bg-slate-800 hover:text-slate-300'
+              ? 'bg-[#1E1235] text-[#C084FC] border-[#8B5CF6]'
+              : 'text-[#8B7D9E] border-transparent hover:bg-[#120A21] hover:text-[#F5F3FF]'
           )}
-          title={snapToGrid ? (isTr ? 'Grid Snap Açık (20px)' : isPt ? 'Snap à Grade Ativo (20px)' : 'Grid Snap On (20px)') : (isTr ? 'Grid Snap Kapalı' : isPt ? 'Snap à Grade Desativado' : 'Grid Snap Off')}
+          title={snapToGrid ? (isTr ? 'Grid Snap Açık (20px)' : 'Grid Snap On (20px)') : (isTr ? 'Grid Snap Kapalı' : 'Grid Snap Off')}
           aria-label="Grid Snap"
         >
           <Grid className="h-3 w-3" />
-          <span>Snap</span>
+          <span className="hidden sm:inline">Snap</span>
+        </button>
+
+        {/* Live Simulation Radar Toggle */}
+        <button
+          onClick={toggleSimulation}
+          className={cn(
+            'flex h-7 items-center gap-1.5 px-2.5 rounded-[2px] text-[10px] font-mono font-bold transition-all active:scale-95 shadow-sm shrink-0',
+            isSimulating
+              ? 'bg-[#7C3AED] text-white border border-[#C084FC] shadow-[0_0_12px_rgba(139,92,246,0.5)]'
+              : 'border border-[#2B1A42] bg-[#120A21] text-[#A19BAF] hover:border-[#8B5CF6] hover:text-[#F5F3FF]'
+          )}
+          title={
+            isSimulating
+              ? isTr
+                ? 'Canlı Simülasyon Radarı Açık — Durdurmak için tıkla'
+                : 'Live Simulation Radar Active — Click to pause'
+              : isTr
+              ? 'Canlı Simülasyon Radarı (Deterministik Paket Akışı)'
+              : 'Live Simulation Radar (Deterministic Packet Flow)'
+          }
+          aria-label="Simulation Radar"
+        >
+          <Zap className={cn('h-3.5 w-3.5', isSimulating ? 'text-amber-300 animate-pulse' : 'text-[#8B5CF6]')} />
+          <span className="hidden sm:inline">{isSimulating ? (isTr ? 'SİMÜLATÖR [AÇIK]' : 'RADAR [ON]') : (isTr ? 'SİMÜLATÖR' : 'RADAR')}</span>
         </button>
 
         {/* Auto Layout */}
@@ -329,90 +415,90 @@ function CanvasToolbar({ onOpenStackPacks }: { onOpenStackPacks?: () => void }) 
             setTimeout(() => handleFitView(), 50);
           }}
           disabled={nodes.length === 0}
-          className="flex h-7 items-center gap-1.5 px-2.5 rounded-xl text-[10px] font-bold bg-gradient-to-r from-indigo-500/20 via-purple-500/20 to-cyan-500/20 text-indigo-300 border border-indigo-500/40 hover:border-indigo-400 hover:text-white transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed shadow-sm"
-          title={isTr ? 'Modülleri Otomatik Hizala & Düzenle (Auto-Layout)' : isPt ? 'Alinhar e Organizar Módulos Automaticamente' : 'Auto Align & Layout Modules'}
+          className="flex h-7 items-center gap-1.5 px-2.5 rounded-[2px] text-[10px] font-bold border border-[#2B1A42] bg-[#120A21] text-[#A19BAF] hover:border-[#8B5CF6] hover:text-[#F5F3FF] hover:bg-[#1E1235] transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed shadow-sm shrink-0"
+          title={isTr ? 'Modülleri Otomatik Hizala & Düzenle (Auto-Layout)' : 'Auto Align & Layout Modules'}
           aria-label="Auto Layout"
         >
-          <Sparkles className="h-3 w-3 text-indigo-400" />
-          <span>{isTr ? 'Düzenle' : isPt ? 'Organizar' : 'Layout'}</span>
+          <Sparkles className="h-3 w-3 text-[#A78BFA]" />
+          <span className="hidden sm:inline">{isTr ? 'Düzenle' : isPt ? 'Organizar' : 'Layout'}</span>
         </button>
 
         {/* Stack Packs Button */}
         {onOpenStackPacks && (
           <button
             onClick={onOpenStackPacks}
-            className="flex h-7 items-center gap-1.5 px-2.5 rounded-xl text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 hover:bg-indigo-500/30 hover:text-white transition-all active:scale-95 shadow-sm"
-            title={isTr ? 'Hazır Mimari Paketleri (4K Medya, Siber Güvenlik, Minecraft...)' : isPt ? 'Pacotes de Arquitetura Prontos' : 'Ready Architecture Packs'}
-            aria-label={isTr ? 'Hazır Paketler' : isPt ? 'Pacotes Prontos' : 'Ready Packs'}
+            className="flex h-7 items-center gap-1.5 px-2.5 rounded-[2px] text-[10px] font-bold border border-[#2B1A42] bg-[#120A21] text-[#A19BAF] hover:border-[#8B5CF6] hover:text-[#F5F3FF] hover:bg-[#1E1235] transition-all active:scale-95 shadow-sm shrink-0"
+            title={isTr ? 'Hazır Mimari Paketleri' : 'Ready Architecture Packs'}
+            aria-label={isTr ? 'Hazır Paketler' : 'Ready Packs'}
           >
-            <Package className="h-3 w-3 text-indigo-400" />
-            <span>{isTr ? 'Paketler' : isPt ? 'Pacotes' : 'Packs'}</span>
+            <Package className="h-3 w-3 text-[#C084FC]" />
+            <span className="hidden sm:inline">{isTr ? 'Paketler' : isPt ? 'Pacotes' : 'Packs'}</span>
           </button>
         )}
 
         {/* Fit View */}
         <button
           onClick={handleFitView}
-          className="flex h-7 w-7 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-indigo-300 transition-all active:scale-95"
-          title={isTr ? 'Görünümü Ekrana Sığdır (Fit View)' : isPt ? 'Ajustar à Tela (Fit View)' : 'Fit to Screen (Fit View)'}
+          className="flex h-7 w-7 items-center justify-center rounded-[2px] text-[#8B7D9E] hover:bg-[#1E1235] hover:text-[#F5F3FF] transition-all active:scale-95 shrink-0"
+          title={isTr ? 'Görünümü Ekrana Sığdır (Fit View)' : 'Fit to Screen (Fit View)'}
           aria-label="Fit View"
         >
           <Maximize2 className="h-3.5 w-3.5" />
         </button>
 
-        <div className="h-4 w-px bg-slate-800" />
+        <div className="hidden md:block h-4 w-px bg-[#2B1A42] shrink-0" />
 
         {/* Theme Selector */}
-        <div className="relative group">
+        <div className="relative group hidden md:block shrink-0">
           <button
-            className="flex h-7 items-center gap-1 px-2 rounded-lg text-[10px] font-medium text-slate-400 hover:bg-slate-800 hover:text-cyan-400 transition-all"
-            title={isTr ? 'Görsel Tuval Teması' : isPt ? 'Tema Visual do Canvas' : 'Visual Canvas Theme'}
-            aria-label={isTr ? 'Tuval Teması' : isPt ? 'Tema do Canvas' : 'Canvas Theme'}
+            className="flex h-7 items-center gap-1 px-2 rounded-[2px] text-[10px] font-medium text-[#8B7D9E] hover:bg-[#120A21] hover:text-[#C084FC] transition-all"
+            title={isTr ? 'Görsel Tuval Teması' : 'Canvas Theme'}
+            aria-label={isTr ? 'Tuval Teması' : 'Canvas Theme'}
           >
             <Palette className="h-3 w-3" />
-            <span className="hidden sm:inline">{isTr ? 'Tema' : isPt ? 'Tema' : 'Theme'}</span>
+            <span>{isTr ? 'Tema' : 'Theme'}</span>
           </button>
-          <div className="absolute top-full left-0 mt-1 hidden group-hover:flex flex-col w-36 rounded-xl border border-slate-800 bg-[#0d1522]/95 p-1 shadow-2xl backdrop-blur-md z-50 text-[11px]">
+          <div className="absolute top-full left-0 mt-1 hidden group-hover:flex flex-col w-36 rounded-[2px] border border-[#2B1A42] bg-[#0D0719]/98 p-1 shadow-2xl backdrop-blur-md z-50 text-[11px] font-mono">
             <button
               onClick={() => localStorage.setItem('xivizley_theme', 'cyberpunk')}
-              className="px-2 py-1.5 text-left rounded-lg hover:bg-cyan-500/20 text-cyan-300 font-medium transition-colors"
+              className="px-2 py-1.5 text-left rounded-[2px] hover:bg-[#1E1235] text-[#C084FC] font-medium transition-colors"
             >
               🌌 Cyberpunk
             </button>
             <button
               onClick={() => localStorage.setItem('xivizley_theme', 'matrix')}
-              className="px-2 py-1.5 text-left rounded-lg hover:bg-emerald-500/20 text-emerald-400 font-medium transition-colors"
+              className="px-2 py-1.5 text-left rounded-[2px] hover:bg-emerald-950/40 text-emerald-400 font-medium transition-colors"
             >
               🟢 Matrix
             </button>
             <button
               onClick={() => localStorage.setItem('xivizley_theme', 'violet')}
-              className="px-2 py-1.5 text-left rounded-lg hover:bg-purple-500/20 text-purple-300 font-medium transition-colors"
+              className="px-2 py-1.5 text-left rounded-[2px] hover:bg-[#1E1235] text-[#C084FC] font-medium transition-colors"
             >
               🟣 Hyper Violet
             </button>
             <button
               onClick={() => localStorage.setItem('xivizley_theme', 'blueprint')}
-              className="px-2 py-1.5 text-left rounded-lg hover:bg-blue-500/20 text-blue-300 font-medium transition-colors"
+              className="px-2 py-1.5 text-left rounded-[2px] hover:bg-blue-950/40 text-blue-300 font-medium transition-colors"
             >
               📐 Blueprint
             </button>
           </div>
         </div>
 
-        <div className="h-4 w-px bg-slate-800" />
+        <div className="h-4 w-px bg-[#2B1A42] shrink-0" />
 
         {/* Shortcuts Help */}
         <button
           onClick={() => setShowShortcuts(!showShortcuts)}
           className={cn(
-            'flex h-7 w-7 items-center justify-center rounded-lg transition-all',
+            'flex h-7 w-7 items-center justify-center rounded-[2px] transition-all shrink-0',
             showShortcuts
-              ? 'bg-cyan-500/20 text-cyan-300'
-              : 'text-slate-400 hover:bg-slate-800 hover:text-cyan-400'
+              ? 'bg-[#1E1235] text-[#C084FC] border border-[#8B5CF6]'
+              : 'text-[#8B7D9E] hover:bg-[#1E1235] hover:text-[#F5F3FF]'
           )}
-          title={isTr ? 'Klavye Kısayolları' : isPt ? 'Atalhos de Teclado' : 'Keyboard Shortcuts'}
-          aria-label={isTr ? 'Klavye Kısayolları' : isPt ? 'Atalhos de Teclado' : 'Keyboard Shortcuts'}
+          title={isTr ? 'Klavye Kısayolları' : 'Keyboard Shortcuts'}
+          aria-label={isTr ? 'Klavye Kısayolları' : 'Keyboard Shortcuts'}
         >
           <Keyboard className="h-3.5 w-3.5" />
         </button>
@@ -420,40 +506,40 @@ function CanvasToolbar({ onOpenStackPacks }: { onOpenStackPacks?: () => void }) 
 
       {/* Shortcuts Modal Card */}
       {showShortcuts && (
-        <div className="absolute top-16 left-4 z-40 w-72 rounded-2xl border border-slate-800 bg-[#0d1522]/95 p-4 shadow-2xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-150">
-          <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
-            <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-              <Keyboard className="h-3.5 w-3.5 text-cyan-400" /> {isTr ? 'Klavye Kısayolları' : isPt ? 'Atalhos de Teclado' : 'Keyboard Shortcuts'}
+        <div className="absolute top-10 left-0 z-50 w-72 rounded-[2px] border border-[#2B1A42] bg-[#0D0719]/98 p-4 shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150 font-mono">
+          <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#2B1A42]">
+            <span className="text-xs font-bold text-[#F5F3FF] flex items-center gap-1.5">
+              <Keyboard className="h-3.5 w-3.5 text-[#C084FC]" /> {isTr ? 'Klavye Kısayolları' : 'Keyboard Shortcuts'}
             </span>
-            <button onClick={() => setShowShortcuts(false)} className="text-slate-500 hover:text-slate-300">
+            <button onClick={() => setShowShortcuts(false)} className="text-[#8B7D9E] hover:text-[#F5F3FF]">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <div className="space-y-1.5 text-[11px]">
-            <div className="flex items-center justify-between py-1">
-              <span className="text-slate-400">{isTr ? 'Komut Paleti' : isPt ? 'Paleta de Comandos' : 'Command Palette'}</span>
-              <kbd className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-cyan-300">Ctrl + K</kbd>
+          <div className="space-y-1.5 text-[11px] text-[#A19BAF]">
+            <div className="flex items-center justify-between py-0.5">
+              <span>{isTr ? 'Komut Paleti' : 'Command Palette'}</span>
+              <kbd className="px-1.5 py-0.5 rounded-[2px] bg-[#120A21] border border-[#2B1A42] text-[10px] text-[#F5F3FF]">Ctrl + K</kbd>
             </div>
-            <div className="flex items-center justify-between py-1">
-              <span className="text-slate-400">{isTr ? 'Geri Al' : isPt ? 'Desfazer' : 'Undo'}</span>
-              <kbd className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-300">Ctrl + Z</kbd>
+            <div className="flex items-center justify-between py-0.5">
+              <span>{isTr ? 'Geri Al' : 'Undo'}</span>
+              <kbd className="px-1.5 py-0.5 rounded-[2px] bg-[#120A21] border border-[#2B1A42] text-[10px] text-[#F5F3FF]">Ctrl + Z</kbd>
             </div>
-            <div className="flex items-center justify-between py-1">
-              <span className="text-slate-400">{isTr ? 'İleri Al' : isPt ? 'Refazer' : 'Redo'}</span>
-              <kbd className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-300">Ctrl + Y</kbd>
+            <div className="flex items-center justify-between py-0.5">
+              <span>{isTr ? 'İleri Al' : 'Redo'}</span>
+              <kbd className="px-1.5 py-0.5 rounded-[2px] bg-[#120A21] border border-[#2B1A42] text-[10px] text-[#F5F3FF]">Ctrl + Y</kbd>
             </div>
-            <div className="flex items-center justify-between py-1">
-              <span className="text-slate-400">{isTr ? 'Seçiliyi Çoğalt' : isPt ? 'Duplicar Seleção' : 'Duplicate Selected'}</span>
-              <kbd className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-300">Ctrl + D</kbd>
+            <div className="flex items-center justify-between py-0.5">
+              <span>{isTr ? 'Seçiliyi Çoğalt' : 'Duplicate'}</span>
+              <kbd className="px-1.5 py-0.5 rounded-[2px] bg-[#120A21] border border-[#2B1A42] text-[10px] text-[#F5F3FF]">Ctrl + D</kbd>
             </div>
-            <div className="flex items-center justify-between py-1">
-              <span className="text-slate-400">{isTr ? 'Seçiliyi Sil' : isPt ? 'Excluir Seleção' : 'Delete Selected'}</span>
-              <kbd className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-300">Del / Backspace</kbd>
+            <div className="flex items-center justify-between py-0.5">
+              <span>{isTr ? 'Seçiliyi Sil' : 'Delete'}</span>
+              <kbd className="px-1.5 py-0.5 rounded-[2px] bg-[#120A21] border border-[#2B1A42] text-[10px] text-[#F5F3FF]">Del / ⌫</kbd>
             </div>
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -484,6 +570,7 @@ function CanvasContent({ onInit, onOpenStoryCard, onOpenStackPacks, onToast, isE
   const deleteSelected = useArchitectStore((s) => s.deleteSelected);
   const loadTemplate = useArchitectStore((s) => s.loadTemplate);
   const loadCustomStack = useArchitectStore((s) => s.loadCustomStack);
+  const selectNode = useArchitectStore((s) => s.selectNode);
 
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const dragCounter = React.useRef(0);
@@ -598,22 +685,27 @@ function CanvasContent({ onInit, onOpenStoryCard, onOpenStackPacks, onToast, isE
 
         const fileName = (file.name || '').toLowerCase();
         const fileType = file.type || '';
-        const isYaml =
+        const isSupportedFile =
           fileName.endsWith('.yml') ||
           fileName.endsWith('.yaml') ||
+          fileName.endsWith('.sh') ||
+          fileName.endsWith('.bash') ||
+          fileName.endsWith('.txt') ||
           fileType.includes('yaml') ||
           fileType.includes('text') ||
-          fileName.includes('compose');
+          fileType.includes('shell') ||
+          fileName.includes('compose') ||
+          fileName.includes('docker');
 
-        if (!isYaml) {
+        if (!isSupportedFile) {
           onToast?.(
             'error',
             isTr ? 'Desteklenmeyen Dosya Türü' : isPt ? 'Tipo de Arquivo Não Suportado' : 'Unsupported File Type',
             isTr
-              ? 'Lütfen geçerli bir .yml veya .yaml Docker Compose dosyası sürükleyin.'
+              ? 'Lütfen geçerli bir .yml, .yaml veya .sh Docker dosyası sürükleyin.'
               : isPt
-              ? 'Por favor, solte um arquivo .yml ou .yaml Docker Compose válido.'
-              : 'Please drop a valid .yml or .yaml Docker Compose file.'
+              ? 'Por favor, solte um arquivo .yml, .yaml ou .sh válido.'
+              : 'Please drop a valid .yml, .yaml, or .sh Docker file.'
           );
           return;
         }
@@ -625,7 +717,7 @@ function CanvasContent({ onInit, onOpenStoryCard, onOpenStackPacks, onToast, isE
           if (result.errors.length > 0) {
             onToast?.(
               'error',
-              isTr ? 'YAML Ayrıştırma Hatası' : isPt ? 'Erro ao Analisar YAML' : 'YAML Parsing Error',
+              isTr ? 'Tersine Mühendislik Hatası' : isPt ? 'Erro de Engenharia Reversa' : 'Reverse Engineering Error',
               result.errors[0]
             );
             return;
@@ -648,7 +740,7 @@ function CanvasContent({ onInit, onOpenStoryCard, onOpenStackPacks, onToast, isE
 
           onToast?.(
             'success',
-            isTr ? 'Compose İçe Aktarıldı! 🚀' : isPt ? 'Compose Importado! 🚀' : 'Compose Imported! 🚀',
+            isTr ? 'Tersine Mühendislik Başarılı! 🚀' : isPt ? 'Engenharia Reversa Concluída! 🚀' : 'Reverse Engineering Complete! 🚀',
             isTr
               ? `${result.stackNodes.length} servis tuvale yerleştirildi ve bağımlılıklar bağlandı.`
               : isPt
@@ -741,23 +833,43 @@ function CanvasContent({ onInit, onOpenStoryCard, onOpenStackPacks, onToast, isE
         </div>
       )}
 
-      {/* Floating Canvas Action Toolbar */}
-      {!isEmbed && <CanvasToolbar onOpenStackPacks={handleStackPacksTrigger} />}
+      {/* ─── Top Floating Canvas Header Dock (Zero-Overlap Responsive Flex) ─── */}
+      {!isEmbed && (
+        <div className="pointer-events-none absolute top-3 inset-x-3 z-30 flex flex-wrap items-start justify-between gap-2.5">
+          {/* Left: Action Toolbar */}
+          <CanvasToolbar onOpenStackPacks={handleStackPacksTrigger} />
 
-      {/* Export Buttons */}
-      {!isEmbed && <ExportButtons hasNodes={nodes.length > 0} onOpenStoryCard={handleStoryCardTrigger} />}
+          {/* Right: Hardware Estimator & Mobile Telemetry */}
+          <div className="pointer-events-auto ml-auto flex flex-col items-end gap-1.5 shrink-0">
+            <div className="xl:hidden">
+              <ClusterTelemetryRadar />
+            </div>
+            <HardwareEstimator />
+          </div>
+        </div>
+      )}
+
+      {/* ─── Bottom Floating Command Dock (Zero-Overlap Integrated Dock) ─── */}
+      {!isEmbed && (
+        <CanvasBottomDock
+          hasNodes={nodes.length > 0}
+          securityAudit={securityAudit}
+          onAutoHarden={handleAutoHarden}
+          onOpenStoryCard={handleStoryCardTrigger}
+        />
+      )}
 
       {/* Embed Mode HUD */}
       {isEmbed && (
         <>
           {/* Top-left Branding Pill */}
-          <div className="absolute top-3.5 left-3.5 z-30 flex items-center gap-2 rounded-xl border border-slate-800 bg-[#0a0f1a]/95 backdrop-blur-md px-3.5 py-1.5 shadow-2xl ring-1 ring-white/5">
+          <div className="absolute top-3.5 left-3.5 z-30 flex items-center gap-2 rounded-[2px] border border-[#2B1A42] bg-[#0D0719]/95 backdrop-blur-md px-3.5 py-1.5 shadow-2xl">
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-400 shadow-[0_0_8px_#22d3ee]" />
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#8B5CF6] opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#8B5CF6]" />
             </span>
-            <span className="text-xs font-extrabold text-white tracking-wider">XIVIZLEY</span>
-            <span className="text-[10px] font-mono text-cyan-300 border-l border-slate-800 pl-2">
+            <span className="text-xs font-extrabold text-[#F5F3FF] tracking-wider font-mono">XIVIZLEY</span>
+            <span className="text-[10px] font-mono text-[#C084FC] border-l border-[#2B1A42] pl-2">
               {nodes.length} {isTr ? 'Servis' : isPt ? 'Serviços' : 'Services'}
             </span>
           </div>
@@ -768,71 +880,14 @@ function CanvasContent({ onInit, onOpenStoryCard, onOpenStackPacks, onToast, isE
               href={`/architect${typeof window !== 'undefined' ? window.location.search : ''}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-gradient-to-r from-cyan-950/90 to-blue-950/90 hover:from-cyan-900/90 hover:to-blue-900/90 backdrop-blur-md px-3.5 py-1.5 text-xs font-bold text-cyan-300 transition-all shadow-xl active:scale-95 group"
+              className="flex items-center gap-1.5 rounded-[2px] border border-[#2B1A42] bg-[#120A21] hover:border-[#8B5CF6] backdrop-blur-md px-3.5 py-1.5 text-xs font-bold font-mono text-[#C084FC] hover:text-[#F5F3FF] transition-all shadow-xl active:scale-95 group"
             >
               <span>{isTr ? 'Tuvali Stüdyoda Aç' : isPt ? 'Abrir no Studio' : 'Open in Studio'}</span>
-              <ExternalLink className="h-3.5 w-3.5 text-cyan-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+              <ExternalLink className="h-3.5 w-3.5 text-[#8B5CF6] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
             </a>
           </div>
         </>
       )}
-
-      {/* Live Security Badge */}
-      {!isEmbed && nodes.length > 0 && (
-        <div className="hidden sm:flex absolute bottom-4 left-16 z-30 items-center gap-2.5 rounded-xl border border-slate-800 bg-[#0a0f1a]/95 backdrop-blur-md px-3.5 py-2 shadow-2xl ring-1 ring-white/5">
-          <div
-            className={cn(
-              'flex h-7 w-7 items-center justify-center rounded-lg font-bold text-xs shadow-inner',
-              securityAudit.score >= 85
-                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                : securityAudit.score >= 60
-                ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                : 'bg-red-500/20 text-red-400 border border-red-500/30'
-            )}
-          >
-            {securityAudit.grade}
-          </div>
-          <div className="text-left">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-              <Shield className="h-3 w-3 text-cyan-400" />
-              <span>{isTr ? 'Güvenlik:' : isPt ? 'Segurança:' : 'Security:'}</span>
-              <span
-                className={cn(
-                  'font-mono font-bold',
-                  securityAudit.score >= 85
-                    ? 'text-emerald-400'
-                    : securityAudit.score >= 60
-                    ? 'text-amber-400'
-                    : 'text-red-400'
-                )}
-              >
-                %{securityAudit.score}
-              </span>
-            </div>
-            <p className="text-[10px] text-slate-500">
-              {securityAudit.criticalCount > 0
-                ? (isTr ? `${securityAudit.criticalCount} zayıf parola tespit edildi` : isPt ? `${securityAudit.criticalCount} senhas fracas detectadas` : `${securityAudit.criticalCount} weak passwords detected`)
-                : (isTr ? 'Tüm kontroller onaylandı' : isPt ? 'Todas as verificações passaram' : 'All checks passed')}
-            </p>
-          </div>
-
-          {securityAudit.issues.some((i) => i.autoFixable) && (
-            <button
-              onClick={handleAutoHarden}
-              className="ml-1.5 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-[11px] font-bold text-white shadow-md active:scale-95 transition-all"
-              title={isTr ? 'Zayıf parolaları 32 karakterlik güçlü anahtarlarla otomatik değiştir' : isPt ? 'Substituir senhas fracas por chaves seguras de 32 caracteres' : 'Replace weak passwords with 32-char secure keys'}
-            >
-              <Wand2 className="h-3 w-3" />
-              <span>{isTr ? 'Sağlamlaştır' : isPt ? 'Proteger' : 'Harden'}</span>
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Mobile Telemetry Radar Pill */}
-      <div className="md:hidden absolute top-4 right-4 z-20">
-        <ClusterTelemetryRadar />
-      </div>
 
       <ReactFlow
         nodes={nodes}
@@ -841,6 +896,7 @@ function CanvasContent({ onInit, onOpenStoryCard, onOpenStackPacks, onToast, isE
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         onNodeDragStart={onNodeDragStart}
+        onPaneClick={() => selectNode(null)}
         onInit={onInit}
         nodeTypes={nodeTypes}
         snapToGrid={snapToGrid}
@@ -852,15 +908,15 @@ function CanvasContent({ onInit, onOpenStoryCard, onOpenStackPacks, onToast, isE
           style: { stroke: '#8B5CF6', strokeWidth: 2, opacity: 0.85 },
         }}
         proOptions={{ hideAttribution: true }}
-        className="bg-[#08090e]"
+        className="bg-[#090514]"
       >
-        {/* Layer 1: High-Tech Cyber Grid Matrix */}
+        {/* Layer 1: High-Tech Cyber Grid Matrix (Obsidian Violet DIN EN 61082-1) */}
         <Background
           id="bg-cyber-lines"
           variant={BackgroundVariant.Lines}
           gap={48}
           size={1}
-          color="rgba(14, 165, 233, 0.07)"
+          color="rgba(139, 92, 246, 0.08)"
         />
         {/* Layer 2: Precision Crosshairs */}
         <Background
@@ -868,28 +924,28 @@ function CanvasContent({ onInit, onOpenStoryCard, onOpenStackPacks, onToast, isE
           variant={BackgroundVariant.Cross}
           gap={24}
           size={1}
-          color="rgba(99, 102, 241, 0.12)"
+          color="rgba(192, 132, 252, 0.12)"
         />
 
         {/* Ambient radial glow aura */}
         <div
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_35%,rgba(6,182,212,0.06),rgba(99,102,241,0.03),transparent_75%)] z-0"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_35%,rgba(139,92,246,0.08),rgba(43,26,66,0.04),transparent_75%)] z-0"
           aria-hidden="true"
         />
 
         {/* Controls panel */}
         <Controls
-          className="[&>button]:!bg-[#0e111a] [&>button]:!border-slate-800 [&>button]:!text-slate-400
-                     [&>button:hover]:!bg-slate-800 [&>button:hover]:!text-indigo-300
-                     [&>button]:transition-colors !border !border-slate-800/90 !rounded-2xl overflow-hidden shadow-xl"
+          className="[&>button]:!bg-[#120A21] [&>button]:!border-[#2B1A42] [&>button]:!text-[#A19BAF]
+                     [&>button:hover]:!bg-[#1E1235] [&>button:hover]:!text-[#F5F3FF]
+                     [&>button]:transition-colors !border !border-[#2B1A42] !rounded-[2px] overflow-hidden shadow-xl"
           showInteractive={false}
         />
 
         {/* Minimap */}
         <MiniMap
           nodeColor={minimapNodeColor as (node: object) => string}
-          maskColor="rgba(8,9,14,0.85)"
-          className="!bg-[#0e111a]/95 !border !border-slate-800/90 !rounded-2xl shadow-xl"
+          maskColor="rgba(9,5,20,0.85)"
+          className="hidden md:block !bg-[#0D0719]/95 !border !border-[#2B1A42] !rounded-[2px] shadow-xl"
           nodeStrokeWidth={2}
           zoomable
           pannable
@@ -900,15 +956,15 @@ function CanvasContent({ onInit, onOpenStoryCard, onOpenStackPacks, onToast, isE
           <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-5 px-4 sm:px-6 max-w-4xl mx-auto overflow-y-auto py-8 z-10">
             <div className="text-center">
               <div className="mb-3">
-                <span className="inline-flex p-3 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 text-3xl shadow-[0_0_25px_rgba(6,182,212,0.25)]">
+                <span className="inline-flex p-3 rounded-[2px] bg-[#120A21] border border-[#2B1A42] text-3xl shadow-lg">
                   🖥️
                 </span>
               </div>
               <p className="text-xl sm:text-3xl font-extrabold tracking-tight">
-                <span className="text-white">{isTr ? 'Görsel Self-Host ' : isPt ? 'Estúdio Visual de ' : 'Visual Self-Host '}</span>
-                <span className="heading-metallic">{isTr ? 'Mimarlık Stüdyosu' : isPt ? 'Arquitetura Self-Host' : 'Architecture Studio'}</span>
+                <span className="text-[#F5F3FF]">{isTr ? 'Görsel Self-Host ' : isPt ? 'Estúdio Visual de ' : 'Visual Self-Host '}</span>
+                <span className="text-[#C084FC]">{isTr ? 'Mimarlık Stüdyosu' : isPt ? 'Arquitetura Self-Host' : 'Architecture Studio'}</span>
               </p>
-              <p className="mt-2 text-xs sm:text-sm text-slate-300 max-w-md mx-auto leading-relaxed">
+              <p className="mt-2 text-xs sm:text-sm text-[#A19BAF] max-w-md mx-auto leading-relaxed font-mono">
                 {isTr
                   ? 'Soldaki modülleri tuvale sürükleyin veya tek tıkla optimize edilmiş hazır bir mimari yığınını başlatın:'
                   : isPt
@@ -917,8 +973,8 @@ function CanvasContent({ onInit, onOpenStoryCard, onOpenStackPacks, onToast, isE
               </p>
 
               {/* Compose Drag & Drop Tip Pill */}
-              <div className="mt-3 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl border border-cyan-500/30 bg-cyan-950/40 text-[11px] font-medium text-cyan-300 shadow-inner">
-                <FileCode2 className="h-3.5 w-3.5 text-cyan-400" />
+              <div className="mt-3 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[2px] border border-[#2B1A42] bg-[#120A21] text-[11px] font-medium font-mono text-[#C084FC] shadow-inner">
+                <FileCode2 className="h-3.5 w-3.5 text-[#8B5CF6]" />
                 <span>
                   {isTr
                     ? '💡 İpucu: Elinizdeki docker-compose.yml dosyasını doğrudan tuvale sürükleyip bırakabilirsiniz!'
@@ -935,25 +991,25 @@ function CanvasContent({ onInit, onOpenStoryCard, onOpenStackPacks, onToast, isE
                 <div
                   key={pack.id}
                   onClick={() => loadTemplate(pack.templateId)}
-                  className="bento-card-3d group flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#0e111a]/95 backdrop-blur-md p-4 text-left transition-all hover:border-cyan-500/50 hover:bg-[#131724] hover:shadow-xl hover:shadow-cyan-500/10 cursor-pointer active:scale-[0.98]"
+                  className="group flex flex-col justify-between rounded-[2px] border border-[#2B1A42] bg-[#0D0719]/95 backdrop-blur-md p-4 text-left transition-all hover:border-[#8B5CF6] hover:bg-[#120A21] hover:shadow-xl cursor-pointer active:scale-[0.98]"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-1 mb-2">
                       <span className="text-2xl">{pack.emoji}</span>
-                      <span className={cn('text-[9px] font-semibold px-2 py-0.5 rounded-full border', pack.badgeColor)}>
+                      <span className={cn('text-[9px] font-mono font-semibold px-2 py-0.5 rounded-[2px] border', pack.badgeColor)}>
                         {pack.badge}
                       </span>
                     </div>
-                    <h4 className="text-xs font-bold text-slate-100 group-hover:text-cyan-300 transition-colors">
+                    <h4 className="text-xs font-bold text-[#F5F3FF] group-hover:text-[#C084FC] transition-colors font-mono">
                       {pack.name}
                     </h4>
-                    <p className="text-[11px] text-slate-400 mt-1 line-clamp-2 leading-relaxed">
+                    <p className="text-[11px] text-[#A19BAF] mt-1 line-clamp-2 leading-relaxed">
                       {pack.desc}
                     </p>
                   </div>
-                  <div className="mt-3 pt-2 border-t border-white/[0.08] flex items-center justify-between text-[10px]">
-                    <span className="text-cyan-400 font-mono font-medium">{pack.sponsorText.split(' ')[1]}</span>
-                    <span className="text-cyan-400 font-bold group-hover:underline">{isTr ? '1-Tık Kur →' : isPt ? 'Instalar com 1-Clique →' : '1-Click Install →'}</span>
+                  <div className="mt-3 pt-2 border-t border-[#2B1A42] flex items-center justify-between text-[10px] font-mono">
+                    <span className="text-[#8B7D9E]">{pack.sponsorText.split(' ')[1]}</span>
+                    <span className="text-[#C084FC] font-bold group-hover:underline">{isTr ? '1-Tık Kur →' : isPt ? 'Instalar com 1-Clique →' : '1-Click Install →'}</span>
                   </div>
                 </div>
               ))}
@@ -963,21 +1019,21 @@ function CanvasContent({ onInit, onOpenStoryCard, onOpenStackPacks, onToast, isE
             <div className="flex items-center justify-center w-full pt-1">
               <button
                 onClick={handleStackPacksTrigger}
-                className="btn-premium flex items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-5 py-2.5 text-xs font-bold text-cyan-300 hover:bg-cyan-500/20 hover:text-white hover:border-cyan-400 transition-all shadow-md active:scale-95 cursor-pointer animate-neon-border"
+                className="flex items-center gap-2 rounded-[2px] border border-[#2B1A42] bg-[#120A21] px-5 py-2.5 text-xs font-bold font-mono text-[#F5F3FF] hover:border-[#8B5CF6] hover:bg-[#1E1235] hover:text-[#C084FC] transition-all shadow-md active:scale-95 cursor-pointer"
               >
-                <Sparkles className="h-3.5 w-3.5 text-cyan-400" />
+                <Sparkles className="h-3.5 w-3.5 text-[#C084FC]" />
                 <span>{isTr ? `Tüm Hazır Paketleri İncele (${STACK_PACKS.length}) →` : isPt ? `Ver Todos os Pacotes (${STACK_PACKS.length}) →` : `Browse All Ready Packs (${STACK_PACKS.length}) →`}</span>
               </button>
             </div>
 
             {/* Quick-start single module presets */}
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-2 border-t border-white/[0.08] w-full">
-              <span className="text-[11px] text-slate-500 mr-1">{isTr ? 'Tekil Modüller:' : isPt ? 'Módulos Individuais:' : 'Single Modules:'}</span>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2 border-t border-[#2B1A42] w-full font-mono">
+              <span className="text-[11px] text-[#8B7D9E] mr-1">{isTr ? 'Tekil Modüller:' : isPt ? 'Módulos Individuais:' : 'Single Modules:'}</span>
               {QUICK_PRESETS.map((preset) => (
                 <button
                   key={preset.templateId}
                   onClick={() => addModule(preset.moduleId)}
-                  className="flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-slate-900/60 px-3 py-1 text-[11px] font-medium text-slate-300 transition-all hover:border-cyan-500/50 hover:text-white active:scale-95"
+                  className="flex items-center gap-1.5 rounded-[2px] border border-[#2B1A42] bg-[#120A21] px-3 py-1 text-[11px] font-medium text-[#A19BAF] transition-all hover:border-[#8B5CF6] hover:text-[#F5F3FF] active:scale-95"
                 >
                   <span className="text-xs">{preset.emoji}</span>
                   <span>{preset.label}</span>
@@ -987,9 +1043,6 @@ function CanvasContent({ onInit, onOpenStoryCard, onOpenStackPacks, onToast, isE
           </div>
         )}
       </ReactFlow>
-
-      {/* Floating Live Hardware Estimator */}
-      {!isEmbed && <HardwareEstimator />}
 
       {/* Cmd/Ctrl + K Quick Search Modal */}
       {!isEmbed && <QuickSearchModal isOpen={isQuickSearchOpen} onClose={() => setIsQuickSearchOpen(false)} />}

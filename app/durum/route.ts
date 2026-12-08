@@ -17,10 +17,18 @@ let cachedScriptHash: string | null = null;
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
 
+  // İmza durumu çalışma zamanında belirlenir: script başlığı sunucudaki gerçek
+  // imzalama yeteneğini yansıtır (anahtar yoksa "UNSIGNED BUILD" yazar; iddia
+  // ile gerçek davranış birbirinden ayrışmaz).
+  const signingKey = getSigningPrivateKey();
+  const signatureStatus = signingKey
+    ? 'Cryptographically Signed via NIST P-256 EC Public Key (detached signature: /durum?sig=1)'
+    : 'UNSIGNED BUILD — signing key not configured on this server; /durum?sig=1 returns HTTP 500';
+
   const script = `#!/usr/bin/env bash
 # ============================================================
 # XIVIZLEY — Advanced 'durum' CLI Management & Monitor v2.3
-# Cryptographically Signed via NIST P-256 EC Public Key
+# ${signatureStatus}
 # https://xivizley.com.tr
 # ============================================================
 
@@ -402,21 +410,26 @@ IP=\$(ip route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if(\$i=="src")
 [ -z "\$IP" ] && IP=\$(hostname -I 2>/dev/null | awk '{print \$1}')
 [ -z "\$IP" ] && IP="localhost"
 
-CPU_USAGE=\$(top -bn1 2>/dev/null | grep "Cpu(s)" | awk '{print \$2 + \$4}' | awk '{printf "%.0f", \$1}' || echo "0")
-MEM_TOTAL=\$(free -m 2>/dev/null | awk '/Mem:/ {print \$2}' || echo "1024")
-MEM_USED=\$(free -m 2>/dev/null | awk '/Mem:/ {print \$3}' || echo "0")
+# Metrikler okunamazsa sahte değer ÜRETİLMEZ; ilgili satır "bilinmiyor" yazar.
+CPU_USAGE=\$(top -bn1 2>/dev/null | grep "Cpu(s)" | awk '{print \$2 + \$4}' | awk '{printf "%.0f", \$1}')
+MEM_TOTAL=\$(free -m 2>/dev/null | awk '/Mem:/ {print \$2}')
+MEM_USED=\$(free -m 2>/dev/null | awk '/Mem:/ {print \$3}')
+if [ -n "\$CPU_USAGE" ]; then CPU_KNOWN=1; else CPU_KNOWN=0; CPU_USAGE=0; fi
+if [ -n "\$MEM_TOTAL" ]; then MEM_KNOWN=1; else MEM_KNOWN=0; MEM_TOTAL=0; MEM_USED=0; fi
 
 if [ "\${MEM_TOTAL:-0}" -gt 0 ] 2>/dev/null; then
   MEM_PCT=\$(( MEM_USED * 100 / MEM_TOTAL ))
 else
-  MEM_PCT=0
+  MEM_PCT=""
 fi
 MEM_TOTAL_GB=\$(awk "BEGIN {printf \\"%.1f\\", \$MEM_TOTAL/1024}")
 MEM_USED_GB=\$(awk "BEGIN {printf \\"%.1f\\", \$MEM_USED/1024}")
-DISK_TOTAL=\$(df -h / 2>/dev/null | awk 'NR==2 {print \$2}' || echo "0")
-DISK_USED=\$(df -h / 2>/dev/null | awk 'NR==2 {print \$3}' || echo "0")
-DISK_PCT=\$(df / 2>/dev/null | awk 'NR==2 {print \$5}' | tr -d '%' || echo "0")
-UPTIME_STR=\$(uptime -p 2>/dev/null | sed 's/up //g' || uptime 2>/dev/null | awk '{print \$3}' || echo "Aktif")
+DISK_TOTAL=\$(df -h / 2>/dev/null | awk 'NR==2 {print \$2}')
+DISK_USED=\$(df -h / 2>/dev/null | awk 'NR==2 {print \$3}')
+DISK_PCT=\$(df / 2>/dev/null | awk 'NR==2 {print \$5}' | tr -d '%')
+if [ -n "\$DISK_PCT" ]; then DISK_KNOWN=1; else DISK_KNOWN=0; fi
+UPTIME_STR=\$(uptime -p 2>/dev/null | sed 's/up //g')
+[ -z "\$UPTIME_STR" ] && UPTIME_STR=\$(uptime 2>/dev/null | cut -d, -f1-2 | sed "s/.* up //")
 
 draw_bar() {
   local pct=\$1
@@ -432,10 +445,16 @@ echo ""
 echo -e "\${CYAN}============================================================\${NC}"
 echo -e "\${CYAN}\${BOLD}   🚀 XIVIZLEY — CANLI SUNUCU & KONTEYNER DURUM RAPORU\${NC}"
 echo -e "\${CYAN}============================================================\${NC}"
-echo -e " 🖥️  \${BOLD}CPU:\${NC}   [\${GREEN}\$(draw_bar \$CPU_USAGE)\${NC}] %\$CPU_USAGE"
-echo -e " 🧠  \${BOLD}RAM:\${NC}   [\${CYAN}\$(draw_bar \$MEM_PCT)\${NC}] \$MEM_USED_GB GB / \$MEM_TOTAL_GB GB (%\$MEM_PCT)"
-echo -e " 💾  \${BOLD}DİSK:\${NC}  [\${YELLOW}\$(draw_bar \$DISK_PCT)\${NC}] \$DISK_USED / \$DISK_TOTAL (%\$DISK_PCT)"
-echo -e " ⏱️  \${BOLD}AÇIK:\${NC}  \$UPTIME_STR"
+BAR_CPU="bilinmiyor"
+[ "\$CPU_KNOWN" = "1" ] && BAR_CPU="[\${GREEN}\$(draw_bar \$CPU_USAGE)\${NC}] %\$CPU_USAGE"
+BAR_RAM="bilinmiyor"
+[ "\$MEM_KNOWN" = "1" ] && BAR_RAM="[\${CYAN}\$(draw_bar \$MEM_PCT)\${NC}] \$MEM_USED_GB GB / \$MEM_TOTAL_GB GB (%\$MEM_PCT)"
+BAR_DISK="bilinmiyor"
+[ "\$DISK_KNOWN" = "1" ] && BAR_DISK="[\${YELLOW}\$(draw_bar \$DISK_PCT)\${NC}] \$DISK_USED / \$DISK_TOTAL (%\$DISK_PCT)"
+echo -e " 🖥️  \${BOLD}CPU:\${NC}   \$BAR_CPU"
+echo -e " 🧠  \${BOLD}RAM:\${NC}   \$BAR_RAM"
+echo -e " 💾  \${BOLD}DİSK:\${NC}  \$BAR_DISK"
+echo -e " ⏱️  \${BOLD}AÇIK:\${NC}  \${UPTIME_STR:-bilinmiyor}"
 if [ -f /etc/xivizley/sponsor ]; then
   echo -e " 🏢  \${BOLD}ALTYAPI:\${NC} \${BLUE}(\$(cat /etc/xivizley/sponsor 2>/dev/null))\${NC}"
 fi
@@ -466,7 +485,7 @@ if command -v docker &>/dev/null; then
       PORT_DISPLAY="\${DIM}Lokal Ağ\${NC}"
     fi
 
-    printf "%-16s %-23b %-10s %-8s %-20b\\n" "\$name" "\$STAT_TXT" "\${MEM_USAGE:-0MB}" "\${CPU_PERC:-%0}" "\$PORT_DISPLAY"
+    printf "%-16s %-23b %-10s %-8s %-20b\\n" "\$name" "\$STAT_TXT" "\${MEM_USAGE:--}" "\${CPU_PERC:--}" "\$PORT_DISPLAY"
   done < <(docker ps -a --format '{{.Names}}|{{.Status}}|{{.Ports}}' 2>/dev/null)
 else
   echo -e "\${RED}Docker çalışmıyor.\${NC}"
@@ -481,8 +500,6 @@ echo -e "\${DIM}🌐 Mimari Tasarla: https://xivizley.com.tr\${NC}\\n"
 
   // Detached Cryptographic Signature Endpoint (?sig=1)
   if (searchParams.get('sig') === '1' || searchParams.get('signature') === '1') {
-    const signingKey = getSigningPrivateKey();
-
     // Server-Side Fail-Closed: Return HTTP 500 if key is missing (never proceed without valid signing setup)
     if (!signingKey) {
       console.error('[CRITICAL] XIVIZLEY_SIGNING_PRIVATE_KEY environment variable is missing.');

@@ -5,7 +5,7 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useSyncExternalStore, useMemo } from 'react';
 import { Navbar } from '@/components/shared/Navbar';
 import { useSession } from 'next-auth/react';
 import { useI18nStore } from '@/lib/i18n/store';
@@ -13,16 +13,10 @@ import {
   LifeBuoy,
   Mail,
   Send,
-  CheckCircle2,
-  Clock,
-  ShieldCheck,
   Sparkles,
-  User,
   AlertCircle,
   Copy,
-  Check,
   Inbox,
-  Lock,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TurnstileWidget } from '@/components/shared/TurnstileWidget';
@@ -64,7 +58,7 @@ const OFFICIAL_EMAILS = [
   {
     roleTr: 'Kurucu & Doğrudan İletişim',
     roleEn: 'Founder Direct Contact',
-    email: 'contact@xivizley.com.tr',
+    email: 'alperen@xivizley.com.tr',
     descTr: 'Alperen ile doğrudan stratejik vizyon ve özel görüşmeler.',
     descEn: 'Direct strategic inquiries and conversations with Alperen.',
     badgeTr: 'Kurucu',
@@ -93,6 +87,18 @@ const OFFICIAL_EMAILS = [
   },
 ];
 
+const TICKETS_UPDATED_EVENT = 'xivizley:tickets_updated';
+
+/** Subscribes to local ticket writes, both from this tab and from other tabs. */
+function subscribeTickets(callback: () => void): () => void {
+  window.addEventListener('storage', callback);
+  window.addEventListener(TICKETS_UPDATED_EVENT, callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener(TICKETS_UPDATED_EVENT, callback);
+  };
+}
+
 export default function ContactSupportPage() {
   const { data: session } = useSession();
   const { lang } = useI18nStore();
@@ -100,8 +106,12 @@ export default function ContactSupportPage() {
   const [tab, setTab] = useState<'create' | 'my-tickets' | 'emails'>('create');
 
   // Form State
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [customName, setCustomName] = useState<string | null>(null);
+  const [customEmail, setCustomEmail] = useState<string | null>(null);
+
+  const name = customName ?? session?.user?.name ?? '';
+  const email = customEmail ?? session?.user?.email ?? '';
+
   const [category, setCategory] = useState(isTr ? 'Teknik Destek' : 'Technical Support');
   const [priority, setPriority] = useState(isTr ? 'Normal' : 'Normal');
   const [subject, setSubject] = useState('');
@@ -111,23 +121,28 @@ export default function ContactSupportPage() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [myTickets, setMyTickets] = useState<TicketItem[]>([]);
   const [turnstileToken, setTurnstileToken] = useState<string>('');
 
-  // Auto-fill from authenticated session
-  useEffect(() => {
-    if (session?.user) {
-      if (session.user.name) setName(session.user.name);
-      if (session.user.email) setEmail(session.user.email);
-    }
-  }, [session]);
+  // Reactive ticket store via useSyncExternalStore (0 effects, 0 cascading renders)
+  const userKey = session?.user?.email ? `tickets_${session.user.email}` : 'tickets_guest';
 
-  // Load account's private tickets
-  useEffect(() => {
-    const userKey = session?.user?.email ? `tickets_${session.user.email}` : 'tickets_guest';
-    const stored = JSON.parse(localStorage.getItem(userKey) || '[]');
-    setMyTickets(stored);
-  }, [session, success]);
+  const ticketsRaw = useSyncExternalStore(
+    subscribeTickets,
+    () => {
+      if (typeof window === 'undefined') return '[]';
+      return localStorage.getItem(userKey) || '[]';
+    },
+    () => '[]'
+  );
+
+  const myTickets: TicketItem[] = useMemo(() => {
+    try {
+      const parsed: unknown = JSON.parse(ticketsRaw);
+      return Array.isArray(parsed) ? (parsed as TicketItem[]) : [];
+    } catch {
+      return [];
+    }
+  }, [ticketsRaw]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,15 +179,17 @@ export default function ContactSupportPage() {
       }
 
       // Save securely under user's private key
-      const userKey = session?.user?.email ? `tickets_${session.user.email}` : 'tickets_guest';
-      const current = JSON.parse(localStorage.getItem(userKey) || '[]');
+      const current: TicketItem[] = JSON.parse(localStorage.getItem(userKey) || '[]');
       current.unshift(newTicket);
       localStorage.setItem(userKey, JSON.stringify(current));
+      window.dispatchEvent(new Event(TICKETS_UPDATED_EVENT));
 
       setSuccess(true);
       setSubject('');
       setMessage('');
       setTurnstileToken('');
+      setCustomName(null);
+      setCustomEmail(null);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : (isTr ? 'Talep gönderilirken bağlantı hatası oluştu.' : 'Connection error while submitting ticket.'));
     } finally {
@@ -304,7 +321,7 @@ export default function ContactSupportPage() {
                         type="text"
                         required
                         value={name}
-                        onChange={(e) => setName(e.target.value)}
+                        onChange={(e) => setCustomName(e.target.value)}
                         placeholder={isTr ? 'Örn: Alperen' : 'e.g. Alex'}
                         className="w-full rounded-xl border border-slate-800 bg-[#131724] px-3.5 py-2.5 text-xs text-slate-200 placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/40 transition-all"
                       />
@@ -318,7 +335,7 @@ export default function ContactSupportPage() {
                         type="email"
                         required
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => setCustomEmail(e.target.value)}
                         placeholder="you@domain.com"
                         className="w-full rounded-xl border border-slate-800 bg-[#131724] px-3.5 py-2.5 text-xs text-slate-200 placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/40 transition-all"
                       />

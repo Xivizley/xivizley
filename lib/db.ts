@@ -1,9 +1,13 @@
 // ============================================================
-// XIVIZLEY — Prisma Client Singleton
+// XIVIZLEY — Prisma Client (lazy singleton)
 // lib/db.ts
 //
-// Prevents multiple Prisma Client instances during Next.js
-// hot-reload in development (global cache pattern).
+// - No hardcoded credentials. DATABASE_URL comes from the
+//   environment (.env.local locally, hosting env in production).
+// - The connection is created on FIRST QUERY, not at import time,
+//   so `next build` and DB-less routes (e.g. /feed) keep working
+//   when no database is configured.
+// - Hot-reload safe via the global cache pattern.
 // Only used in API routes and Server Components — never in
 // client components.
 // ============================================================
@@ -16,29 +20,58 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-// Bağlantı adresi yalnızca ortamdan gelir. (Önceden buraya gömülü bir Neon
-// kimlik bilgisi vardı; public repo olduğu için sızdı ve kaldırıldı.)
-const connectionString = process.env['DATABASE_URL'] ?? '';
+/**
+ * TLS is governed by the `sslmode` in the connection string, which keeps
+ * certificate verification ON. Self-signed setups can opt out explicitly
+ * with DATABASE_SSL=no-verify (see .env.example) — never by default.
+ */
+function createPool(connectionString: string): Pool {
+  if (process.env['DATABASE_SSL'] === 'no-verify') {
+    return new Pool({ connectionString, ssl: { rejectUnauthorized: false } });
+  }
+  return new Pool({ connectionString });
+}
 
-// Self-hosted postgres (compose servis adı 'postgres', localhost/127.0.0.1) TLS
-// sunmuyor. node-postgres'e ssl nesnesi verilirse TLS zorunlu olur ve TLS'siz
-// sunucuya bağlantı "does not support SSL connections" ile düşer. Uzak yönetilen
-// sağlayıcılar (Neon vb.) ise TLS istiyor: yalnız onlarda ssl açıyoruz.
-const isPrivateHost = /^postgres(ql)?:\/\/[^@]*@(postgres|localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//.test(
-  connectionString
-);
+function createClient(): PrismaClient {
+  const connectionString = process.env['DATABASE_URL'];
 
-const pool = new Pool({
-  connectionString,
-  ...(connectionString && !isPrivateHost ? { ssl: { rejectUnauthorized: false } } : {}),
-});
-const adapter = new PrismaPg(pool);
+  if (!connectionString) {
+    throw new Error(
+      '[db] DATABASE_URL is not set. Copy .env.example to .env.local and point it at a PostgreSQL ' +
+        'database, or configure DATABASE_URL in your hosting provider. Persistence-backed features ' +
+        '(/feed, /api/architectures, /api/run/[id]) stay unavailable until it is configured.'
+    );
+  }
 
-export const db =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    adapter,
+  return new PrismaClient({
+    adapter: new PrismaPg(createPool(connectionString)),
     log: process.env['NODE_ENV'] === 'development' ? ['query', 'error', 'warn'] : ['error'],
   });
+}
 
-if (process.env['NODE_ENV'] !== 'production') globalForPrisma.prisma = db;
+let localClient: PrismaClient | undefined;
+
+function getClient(): PrismaClient {
+  if (globalForPrisma.prisma) return globalForPrisma.prisma;
+  if (!localClient) {
+    localClient = createClient();
+    if (process.env['NODE_ENV'] !== 'production') globalForPrisma.prisma = localClient;
+  }
+  return localClient;
+}
+
+/**
+ * Lazy proxy around PrismaClient: importing this module never throws, and the
+ * real client (plus its connection pool) is only built when a query runs.
+ * Methods are bound to the real client so Prisma internals keep their `this`.
+ */
+export const db: PrismaClient = new Proxy({} as PrismaClient, {
+  get(_target, property) {
+    const client = getClient();
+    const value = Reflect.get(client, property) as unknown;
+    return typeof value === 'function'
+      ? (value as (...args: unknown[]) => unknown).bind(client)
+      : value;
+  },
+});
+

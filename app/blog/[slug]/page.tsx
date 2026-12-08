@@ -20,6 +20,7 @@ import {
   Server,
   Zap,
 } from 'lucide-react';
+import { isCommercialAdsDisabled } from '@/lib/utils/adPolicy';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -195,36 +196,38 @@ export default async function BlogDetailPage({ params }: Props) {
         </div>
 
         {/* Sponsor VDS Recommendation Card */}
-        <div className="mt-12 rounded-3xl border border-indigo-500/30 bg-[#0e111a] p-6 text-center space-y-3 shadow-xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/40 bg-indigo-950/40 px-3 py-1 text-xs font-bold text-indigo-300">
-            <Server className="h-3.5 w-3.5" />
-            <span>Önerilen High-Speed VDS Altyapısı</span>
+        {!isCommercialAdsDisabled() && (
+          <div className="mt-12 rounded-3xl border border-indigo-500/30 bg-[#0e111a] p-6 text-center space-y-3 shadow-xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/40 bg-indigo-950/40 px-3 py-1 text-xs font-bold text-indigo-300">
+              <Server className="h-3.5 w-3.5" />
+              <span>Önerilen High-Speed VDS Altyapısı</span>
+            </div>
+            <h3 className="text-lg font-bold text-white">10 Gbps NVMe VDS Sunucularda Tek Tıkla Çalıştırın</h3>
+            <p className="text-xs text-slate-400 max-w-lg mx-auto leading-relaxed">
+              Resmi sponsorumuz <strong>OWEB (TR Cloud)</strong> ve <strong>Hosting.com.tr</strong> 10 Gbit/s NVMe VDS sunucularında XIVIZLEY tek tıkla kurulum scripti %100 uyumluluk garantisiyle çalışır.
+            </p>
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+              <a
+                href="https://www.oweb.net.tr/aff.php?aff=975"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/40 bg-indigo-950/20 hover:bg-indigo-900/40 px-4 py-2 text-xs font-bold text-indigo-300 transition-all"
+              >
+                <span>OWEB TR Cloud 10 Gbps İncele</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+              <a
+                href="https://www.hosting.com.tr/aff.php?aff=1702"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/40 bg-purple-950/20 hover:bg-purple-900/40 px-4 py-2 text-xs font-bold text-purple-300 transition-all"
+              >
+                <span>Hosting.com.tr VDS Ultra İncele</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
           </div>
-          <h3 className="text-lg font-bold text-white">10 Gbps NVMe VDS Sunucularda Tek Tıkla Çalıştırın</h3>
-          <p className="text-xs text-slate-400 max-w-lg mx-auto leading-relaxed">
-            Resmi sponsorumuz <strong>OWEB (TR Cloud)</strong> ve <strong>Hosting.com.tr</strong> 10 Gbit/s NVMe VDS sunucularında XIVIZLEY tek tıkla kurulum scripti %100 uyumluluk garantisiyle çalışır.
-          </p>
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-            <a
-              href="https://www.oweb.net.tr/aff.php?aff=975"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/40 bg-indigo-950/20 hover:bg-indigo-900/40 px-4 py-2 text-xs font-bold text-indigo-300 transition-all"
-            >
-              <span>OWEB TR Cloud 10 Gbps İncele</span>
-              <ExternalLink className="h-3 w-3" />
-            </a>
-            <a
-              href="https://www.hosting.com.tr/aff.php?aff=1702"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/40 bg-purple-950/20 hover:bg-purple-900/40 px-4 py-2 text-xs font-bold text-purple-300 transition-all"
-            >
-              <span>Hosting.com.tr VDS Ultra İncele</span>
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          </div>
-        </div>
+        )}
       </main>
 
       {/* Footer */}

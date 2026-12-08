@@ -78,7 +78,7 @@ const COMPARISON_SECTIONS: {
       {
         feature: 'Görsel Sürükle-Bırak Tuvali',
         description: 'React Flow tabanlı interaktif düğümler ve yönlü bağlantı kenarları ile altyapı tasarımı.',
-        xivizley: 'Evet (150 Modül, React Flow)',
+        xivizley: `Evet (${PLATFORM_STATS.totalModules} Modül, React Flow)`,
         xivizleyBadge: 'Dahili Görsel Tuval',
         coolify: 'Hayır (Form ve Dashboard)',
         portainer: 'Hayır (Form ve Liste)',
@@ -158,9 +158,9 @@ const COMPARISON_SECTIONS: {
     category: 'OPSCENTER v1.1',
     rows: [
       {
-        feature: 'OpsCenter v1.1 Web Terminal',
-        description: 'Tarayıcı üzerinden sunucu ve konteyner konsoluna sıfır bağımlılıkla bağlanma.',
-        xivizley: 'Evet (Entegre Web Terminal)',
+        feature: 'OpsCenter v1.1 Konteyner Log Görüntüleme',
+        description: 'Ajan üzerinden konteyner loglarını tarayıcıda canlı izleme ve log çıktısını AI Crash Doctor ile analiz etme.',
+        xivizley: 'Evet (Konteyner Log Akışı)',
         coolify: 'Evet (Dahili Web Konsolu)',
         portainer: 'Evet (Konteyner Exec Konsolu)',
         casaos: 'Evet (Basit Web Terminal)',
@@ -181,14 +181,6 @@ const COMPARISON_SECTIONS: {
         coolify: 'Hayır',
         portainer: 'Kısmi (Ağ ve IP listesi)',
         casaos: 'Hayır',
-      },
-      {
-        feature: 'SSL Radar (Sertifika & Yönlendirme İzleme)',
-        description: 'Let\'s Encrypt kalan gün süreleri, SSL yenileme durumu ve ters proxy sağlığı denetimi.',
-        xivizley: 'Evet (Dahili SSL Radar)',
-        coolify: 'Otomatik Traefik/Caddy (İzleme paneli sınırlı)',
-        portainer: 'Harici Nginx/Traefik gerektirir',
-        casaos: 'Kısmi',
       },
     ],
   },
@@ -248,9 +240,9 @@ const FAQ_ITEMS = [
       'Hayır. XIVIZLEY\'de mimari tasarımı ve YAML önizlemesi tarayıcınızda yerel bellekte gerçekleşir; tek tıkla kurulum betiği ise durumsuz (stateless) bir API üzerinden standart bash ve Compose çıktısı üretir. Sunucunuzda Portainer veya Coolify gibi arka planda sürekli 200MB - 1GB RAM tüketen herhangi bir daemon veya ajan çalıştırmazsınız.',
   },
   {
-    question: 'AI Crash Doctor ve OpsCenter v1.1 Web Terminal ne işe yarar?',
+    question: 'AI Crash Doctor ve OpsCenter v1.1 Konteyner Log Görüntüleme ne işe yarar?',
     answer:
-      'OpsCenter v1.1, kurduğunuz altyapıyı yönetmenizi sağlayan hafif bir araç setidir. Entegre Web Terminal ile tarayıcıdan sunucunuza bağlanabilirsiniz. AI Crash Doctor ise çöken konteynerlerin loglarını yapay zeka ile analiz eder; çökmenin yetersiz RAM\'den mi, port çakışmasından mı yoksa izin hatasından mı kaynaklandığını anında tespit edip tek tıkla onarım komutları sunar.',
+      'OpsCenter v1.1, kurduğunuz altyapıyı yönetmenizi sağlayan hafif bir araç setidir. Ajan (agent) üzerinden konteyner loglarını tarayıcınızda canlı izleyebilirsiniz; tarayıcıya kabuk (shell) bağlantısı açılmaz. AI Crash Doctor ise çöken konteynerlerin loglarını yapay zeka ile analiz eder; çökmenin yetersiz RAM\'den mi, port çakışmasından mı yoksa izin hatasından mı kaynaklandığını anında tespit edip tek tıkla onarım komutları sunar.',
   },
   {
     question: 'Coolify, Portainer veya CasaOS kullanırken de XIVIZLEY kullanabilir miyim?',
@@ -338,7 +330,7 @@ export default function ComparePage() {
           </h1>
 
           <p className="mx-auto max-w-3xl text-base sm:text-lg text-[#A19BAF] leading-relaxed mb-8">
-            <strong className="text-white font-medium">XIVIZLEY</strong>, 150 Docker servisini görsel tuvalde
+            <strong className="text-white font-medium">XIVIZLEY</strong>, {PLATFORM_STATS.totalModules} Docker servisini görsel tuvalde
             sürükle-bırak bağlayıp tek SSH komutuyla VDS&apos;e kuran, ücretsiz ve MIT lisanslı self-host
             mimarlık aracıdır. Hangi aracın projenize en uygun olduğunu belirlemek için aşağıdaki kapsamlı
             mühendislik matrisini inceleyin.
@@ -357,7 +349,7 @@ export default function ComparePage() {
               className="inline-flex items-center gap-2 rounded-xl border border-[#2B1A42] bg-[#0E091E] px-6 py-3 font-medium text-violet-200 hover:border-violet-500/40 hover:bg-[#150D2E] transition-all"
             >
               <Boxes className="h-4 w-4 text-violet-400" />
-              <span>38+ Hazır Şablon</span>
+              <span>{PLATFORM_STATS.templatesDisplay}+ Hazır Şablon</span>
             </Link>
             <a
               href="https://forum.xivizley.com.tr"
@@ -600,7 +592,7 @@ export default function ComparePage() {
                 </div>
               </div>
               <p className="text-sm text-[#A19BAF] leading-relaxed mb-4">
-                XIVIZLEY, altyapı hazırlık aşamasındaki tüm karmaşıklığı ortadan kaldırır. 150 Docker servisini
+                XIVIZLEY, altyapı hazırlık aşamasındaki tüm karmaşıklığı ortadan kaldırır. {PLATFORM_STATS.totalModules} Docker servisini
                 birbiriyle bağlayıp (örneğin Nextcloud ➔ PostgreSQL ➔ Redis ➔ Nginx Proxy Manager) port çakışmalarını
                 ve ağ bağımlılıklarını önceden test etmenizi sağlar. Sunucunuzda hiçbir arka plan servisi çalıştırmaz;
                 üretime hazır standart Docker Compose ve tek tıkla VDS dağıtım betiği sunar.
@@ -616,7 +608,7 @@ export default function ComparePage() {
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="h-3.5 w-3.5 text-violet-400 shrink-0" />
-                  <span>OpsCenter v1.1 Web Terminal, AI Crash Doctor & SSL Radar</span>
+                  <span>OpsCenter v1.1 Konteyner Log Görüntüleme & AI Crash Doctor</span>
                 </li>
               </ul>
             </div>
@@ -738,7 +730,7 @@ export default function ComparePage() {
                 <span>XIVIZLEY Tercih Edin Eğer:</span>
               </h3>
               <p className="text-xs text-[#A19BAF] leading-relaxed">
-                VDS veya sunucunuzun RAM&apos;ini boşa harcamadan (0 MB ek yük) 150 popüler servisi görsel olarak
+                VDS veya sunucunuzun RAM&apos;ini boşa harcamadan (0 MB ek yük) {PLATFORM_STATS.totalModules} popüler servisi görsel olarak
                 birbirine bağlamak, port çakışmalarını önceden görüp çözmek ve tek bir SSH komutuyla tertemiz bir
                 altyapı ayağa kaldırmak istiyorsanız.
               </p>
@@ -822,7 +814,7 @@ export default function ComparePage() {
             Kendi Docker Mimarini Görsel Olarak Çizmeye Başla
           </h2>
           <p className="text-xs sm:text-base text-violet-200/90 max-w-2xl mx-auto mb-8 leading-relaxed font-mono">
-            Kayıt olmak veya sunucunuza kalıcı program kurmak zorunda değilsiniz. Tarayıcınızda 150 Docker
+            Kayıt olmak veya sunucunuza kalıcı program kurmak zorunda değilsiniz. Tarayıcınızda {PLATFORM_STATS.totalModules} Docker
             servisini tuvalde bağlayın, tek SSH komutuyla VDS&apos;inize dağıtın.
           </p>
 
@@ -838,7 +830,7 @@ export default function ComparePage() {
               href="/templates"
               className="inline-flex items-center gap-2 rounded-2xl border border-[#2B1A42] bg-[#090514] px-8 py-4 font-medium text-violet-200 hover:border-violet-500/50 hover:bg-[#120a22] transition-all"
             >
-              <span>Küratörlü Şablonlar (38+)</span>
+              <span>Küratörlü Şablonlar ({PLATFORM_STATS.templatesDisplay}+)</span>
             </Link>
           </div>
         </section>

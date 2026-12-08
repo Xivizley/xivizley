@@ -10,6 +10,7 @@ import { Handle, Position, type NodeProps } from 'reactflow';
 import { cn } from '@/lib/utils';
 import { ConflictBadge } from './ConflictBadge';
 import { MODULE_CATALOG } from '@/lib/data/modules';
+import { resolveModuleResources } from '@/lib/utils/hardwareEstimator';
 import { useArchitectStore } from '@/store/useArchitectStore';
 import { useLiveAgentStore } from '@/store/useLiveAgentStore';
 import { usePulseStore } from '@/store/usePulseStore';
@@ -53,6 +54,10 @@ import {
   Database,
   BookOpen,
   Palette,
+  Search,
+  Wallet,
+  Coins,
+  Bookmark,
   type LucideIcon,
 } from 'lucide-react';
 import type { ModuleNodeData } from '@/lib/types';
@@ -65,6 +70,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   ShieldBan, Shield, Network, LayoutDashboard, Tv, Download, Activity,
   LayoutGrid, FolderSync, Film, Video, Workflow, Headphones, ChefHat, HardDrive,
   Bot, Sparkles, Flame, Database, BookOpen, Palette,
+  Search, Wallet, Coins, Bookmark,
 };
 
 
@@ -72,6 +78,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
 
 function NodeCardInner({ id, data, selected }: NodeProps<ModuleNodeData>) {
   const { removeNode, selectNode, duplicateNode } = useArchitectStore();
+  const isSimulating = useArchitectStore((s) => s.isSimulating);
   const liveContainers = useLiveAgentStore((s) => s.containers);
   const isLiveConnected = useLiveAgentStore((s) => s.isConnected);
   const getMonitorForNode = usePulseStore((s) => s.getMonitorForNode);
@@ -172,6 +179,21 @@ function NodeCardInner({ id, data, selected }: NodeProps<ModuleNodeData>) {
 
   const pulseMonitor = getMonitorForNode(data.label, data.moduleId, effectiveDef.dockerImage);
 
+  // Deterministic Simulation Radar Telemetry
+  const isDatabaseService =
+    effectiveDef.category === 'storage' ||
+    ['postgres', 'postgresql', 'mysql', 'mariadb', 'redis', 'mongo', 'couchdb', 'clickhouse'].some(
+      (db) =>
+        (data.label || '').toLowerCase().includes(db) ||
+        (effectiveDef.dockerImage || data.customImage || '').toLowerCase().includes(db)
+    );
+
+  const exposedDbHostPort = isDatabaseService
+    ? displayPorts.find((p) => p.hostPort !== undefined && p.hostPort > 0)?.hostPort ?? null
+    : null;
+
+  const estimatedRam = effectiveDef.resources?.ramMB ?? resolveModuleResources(data.moduleId).ramMB;
+
   return (
     <div
       onClick={handleSelect}
@@ -224,7 +246,10 @@ function NodeCardInner({ id, data, selected }: NodeProps<ModuleNodeData>) {
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <p className="truncate text-xs font-bold text-[#F5F3FF] leading-tight">
+            <p
+              className="line-clamp-2 break-words text-xs font-bold text-[#F5F3FF] leading-tight"
+              title={data.label}
+            >
               {data.label}
             </p>
             {pulseMonitor ? (
@@ -342,6 +367,28 @@ function NodeCardInner({ id, data, selected }: NodeProps<ModuleNodeData>) {
         <div className="mx-3 mb-2 flex items-center justify-between text-[9px] font-mono text-[#8B7D9E] bg-[#090514] px-2 py-0.5 rounded-[2px] border border-[#2B1A42]">
           <span>RAM: <span className="text-[#C084FC]">{effectiveDef.resources.ramMB >= 1024 ? `${(effectiveDef.resources.ramMB / 1024).toFixed(effectiveDef.resources.ramMB % 1024 === 0 ? 0 : 1)} GB` : `${effectiveDef.resources.ramMB} MB`}</span></span>
           <span>CPU: <span className="text-[#A78BFA]">{effectiveDef.resources.cpuCores}C</span></span>
+        </div>
+      )}
+
+      {/* Live Deterministic Simulation Telemetry Badge */}
+      {isSimulating && (
+        <div className="mx-3 mb-2 animate-in fade-in duration-150">
+          {data.hasConflict ? (
+            <div className="flex items-center gap-1.5 px-2 py-1 rounded-[2px] bg-rose-950/80 border border-rose-500/70 text-rose-300 font-mono text-[9px] font-bold animate-pulse shadow-[0_0_8px_rgba(244,63,94,0.3)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+              <span>PORT ÇAKIŞMASI :{data.conflicts.map((c) => c.hostPort).join(',')}</span>
+            </div>
+          ) : exposedDbHostPort ? (
+            <div className="flex items-center gap-1.5 px-2 py-1 rounded-[2px] bg-amber-950/80 border border-amber-500/70 text-amber-300 font-mono text-[9px] font-bold shadow-[0_0_8px_rgba(245,158,11,0.25)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+              <span>⚠️ UNPROTECTED 0.0.0.0:{exposedDbHostPort}</span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 px-2 py-1 rounded-[2px] bg-emerald-950/70 border border-emerald-500/50 text-emerald-300 font-mono text-[9px] font-bold shadow-[0_0_8px_rgba(16,185,129,0.2)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              <span>PORT OK • ~{estimatedRam}MB RAM • ROTA: GEÇERLİ</span>
+            </div>
+          )}
         </div>
       )}
 

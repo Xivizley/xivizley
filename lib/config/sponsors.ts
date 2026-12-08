@@ -3,6 +3,8 @@
 // lib/config/sponsors.ts
 // ============================================================
 
+import { isCommercialAdsDisabled } from '@/lib/utils/adPolicy';
+
 export interface SponsorItem {
   id: string;
   name: string;
@@ -18,6 +20,7 @@ export interface SponsorItem {
     minRamGB: number;
     planName: string;
     specs: string;
+    estPrice?: string;
     purchaseUrl: string;
   }[];
 }
@@ -29,11 +32,41 @@ export const SPONSORS: Record<string, SponsorItem> = {
     fullName: 'OWEB Bilişim Teknolojileri (TR Cloud)',
     url: 'https://www.oweb.net.tr/tr-cloud-sunucu.php?utm_source=xivizley&utm_medium=sponsor',
     affiliateUrl: 'https://www.oweb.net.tr/aff.php?aff=975',
-    role: 'Resmi Altyapı Sponsorumuz (OWEB TR Cloud & 10 Gbit/s Datacenter NVMe)',
-    roleEn: 'Official Infrastructure Sponsor (OWEB TR Cloud & 10 Gbit/s Datacenter NVMe)',
-    badge: 'OWEB TR Cloud & 10 Gbps NVMe Sponsoru',
+    role: 'Doğrulanan Altyapı Partneri (OWEB TR Cloud & 10 Gbit/s Datacenter NVMe)',
+    roleEn: 'Verified Infrastructure Partner (OWEB TR Cloud & 10 Gbit/s Datacenter NVMe)',
+    badge: 'Doğrulanan Altyapı Partneri (10 Gbps NVMe)',
     accentColor: '#00F2FE',
     enabled: true,
+    recommendedTiers: [
+      {
+        minRamGB: 2,
+        planName: 'OWEB TR Cloud C1',
+        specs: '2 GB DDR4 RAM • 2 vCPU • 40 GB NVMe • 10 Gbps Port',
+        estPrice: '₺149 / ay',
+        purchaseUrl: 'https://www.oweb.net.tr/aff.php?aff=975',
+      },
+      {
+        minRamGB: 4,
+        planName: 'OWEB TR Cloud C2',
+        specs: '4 GB DDR4 RAM • 4 vCPU • 80 GB NVMe • 10 Gbps Port',
+        estPrice: '₺249 / ay',
+        purchaseUrl: 'https://www.oweb.net.tr/aff.php?aff=975',
+      },
+      {
+        minRamGB: 8,
+        planName: 'OWEB TR Cloud C3',
+        specs: '8 GB DDR4 RAM • 6 vCPU • 120 GB NVMe • 10 Gbps Port',
+        estPrice: '₺449 / ay',
+        purchaseUrl: 'https://www.oweb.net.tr/aff.php?aff=975',
+      },
+      {
+        minRamGB: 16,
+        planName: 'OWEB TR Cloud C4 (Kurumsal)',
+        specs: '16 GB DDR4 RAM • 8 vCPU • 200 GB NVMe • 10 Gbps Port',
+        estPrice: '₺799 / ay',
+        purchaseUrl: 'https://www.oweb.net.tr/aff.php?aff=975',
+      },
+    ],
   },
   hostingComTr: {
     id: 'hosting-com-tr',
@@ -41,28 +74,38 @@ export const SPONSORS: Record<string, SponsorItem> = {
     fullName: 'Hosting.com.tr / Web Hosting Bilişim Teknolojileri A.Ş.',
     url: 'https://www.hosting.com.tr/aff.php?aff=1702',
     affiliateUrl: 'https://www.hosting.com.tr/aff.php?aff=1702',
-    role: 'Resmi Altyapı Sponsorumuz (Yüksek Hızlı NVMe VDS)',
-    roleEn: 'Official Infrastructure Sponsor (High-Speed NVMe VDS)',
-    badge: 'Resmi Altyapı Sponsorumuz',
+    role: 'Doğrulanan Altyapı Partneri (Yüksek Hızlı NVMe VDS)',
+    roleEn: 'Verified Infrastructure Partner (High-Speed NVMe VDS)',
+    badge: 'Doğrulanan Altyapı Partneri',
     accentColor: '#8B5CF6',
     enabled: true,
     recommendedTiers: [
       {
         minRamGB: 2,
-        planName: 'VPS 1 (Otomatik Kurulum)',
+        planName: 'Hosting.com.tr VPS 1',
         specs: '2 GB RAM • 2 Core CPU • 30 GB NVMe SSD',
+        estPrice: '₺169 / ay',
         purchaseUrl: 'https://www.hosting.com.tr/aff.php?aff=1702',
       },
       {
         minRamGB: 4,
-        planName: 'VPS 2 (Otomatik Kurulum)',
+        planName: 'Hosting.com.tr VPS 2',
         specs: '4 GB RAM • 4 Core CPU • 60 GB NVMe SSD',
+        estPrice: '₺299 / ay',
         purchaseUrl: 'https://www.hosting.com.tr/aff.php?aff=1702',
       },
       {
         minRamGB: 8,
-        planName: 'VPS 3 (Otomatik Kurulum)',
+        planName: 'Hosting.com.tr VPS 3',
         specs: '8 GB RAM • 6 Core CPU • 100 GB NVMe SSD',
+        estPrice: '₺549 / ay',
+        purchaseUrl: 'https://www.hosting.com.tr/aff.php?aff=1702',
+      },
+      {
+        minRamGB: 16,
+        planName: 'Hosting.com.tr VDS Ultra 4',
+        specs: '16 GB RAM • 8 Core CPU • 160 GB NVMe SSD',
+        estPrice: '₺899 / ay',
         purchaseUrl: 'https://www.hosting.com.tr/aff.php?aff=1702',
       },
     ],
@@ -70,19 +113,40 @@ export const SPONSORS: Record<string, SponsorItem> = {
 };
 
 /**
- * Calculates the best recommended VDS tier for the given active nodes
+ * Calculates the best recommended Hosting.com.tr VDS tier for the given active nodes
  */
 export function getRecommendedVdsPlan(estimatedRamMB: number) {
   const ramGB = estimatedRamMB / 1024;
   const tiers = SPONSORS.hostingComTr?.recommendedTiers;
-  if (!tiers || tiers.length < 3) return null;
+  if (!tiers || tiers.length === 0) return null;
 
-  if (ramGB <= 2.5) {
+  if (ramGB <= 2.2) {
     return tiers[0];
-  } else if (ramGB <= 5) {
+  } else if (ramGB <= 4.2) {
     return tiers[1];
-  } else {
+  } else if (ramGB <= 8.5) {
     return tiers[2];
+  } else {
+    return tiers[3] || tiers[2];
+  }
+}
+
+/**
+ * Calculates the best recommended OWEB TR Cloud tier for the given active nodes
+ */
+export function getRecommendedOwebPlan(estimatedRamMB: number) {
+  const ramGB = estimatedRamMB / 1024;
+  const tiers = SPONSORS.odeaweb?.recommendedTiers;
+  if (!tiers || tiers.length === 0) return null;
+
+  if (ramGB <= 2.2) {
+    return tiers[0];
+  } else if (ramGB <= 4.2) {
+    return tiers[1];
+  } else if (ramGB <= 8.5) {
+    return tiers[2];
+  } else {
+    return tiers[3] || tiers[2];
   }
 }
 
@@ -191,5 +255,6 @@ export const TEMPLATE_SPONSORS: Record<string, TemplateSponsorInfo> = {
 };
 
 export function getTemplateSponsor(templateId: string): TemplateSponsorInfo | null {
+  if (isCommercialAdsDisabled()) return null;
   return TEMPLATE_SPONSORS[templateId] || null;
 }

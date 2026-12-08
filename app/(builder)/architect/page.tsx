@@ -56,13 +56,18 @@ import { StoryCardModal } from '@/components/modals/StoryCardModal';
 import { QuickStackPacksModal } from '@/components/canvas/QuickStackPacksModal';
 import { OnboardingTour } from '@/components/onboarding/OnboardingTour';
 import { BlueprintModal } from '@/components/modals/BlueprintModal';
+import { MobileBottomBar } from '@/components/canvas/MobileBottomBar';
+import { MobileModuleDrawer } from '@/components/canvas/MobileModuleDrawer';
 
 export default function ArchitectPage() {
   const conflictCount = useArchitectStore((s) => s.conflictMap.size);
+  const nodeCount = useArchitectStore((s) => s.nodes.length);
   const isPanelOpen = useArchitectStore((s) => s.isPanelOpen);
   const togglePanel = useArchitectStore((s) => s.togglePanel);
 
   const [isDeployOpen, setIsDeployOpen] = useState(false);
+  const [deployInitialTab, setDeployInitialTab] = useState<'quick' | 'suite' | 'manual' | 'compose' | 'preflight' | 'cloud-push' | 'files' | 'vps'>('quick');
+  const [isMobileModulesOpen, setIsMobileModulesOpen] = useState(false);
   const [isBlueprintOpen, setIsBlueprintOpen] = useState(false);
   const [isAIOpen, setIsAIOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
@@ -139,12 +144,29 @@ export default function ArchitectPage() {
     const saved = localStorage.getItem('xivizley_autosave');
     if (saved) {
       try {
-        loadFromJson(saved);
+        const parsed = JSON.parse(saved);
+        if (parsed && Array.isArray(parsed.nodes) && parsed.nodes.length > 0) {
+          loadFromJson(saved);
+          return;
+        }
       } catch {
         // ignore
       }
     }
+    // If completely fresh canvas or saved state has 0 nodes, load starter stack
+    if (useArchitectStore.getState().nodes.length === 0) {
+      useArchitectStore.getState().addModule('nginx-proxy-manager', { x: 140, y: 160 });
+      useArchitectStore.getState().addModule('vaultwarden', { x: 440, y: 160 });
+    }
   }, [loadFromJson]);
+
+  // Handle dynamic deploy modal opening with tab override
+  const handleOpenDeploy = (tab?: 'quick' | 'suite' | 'manual' | 'compose' | 'preflight' | 'cloud-push' | 'files' | 'vps') => {
+    if (tab) {
+      setDeployInitialTab(tab);
+    }
+    setIsDeployOpen(true);
+  };
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#090514]">
@@ -152,7 +174,7 @@ export default function ArchitectPage() {
       <Navbar
         conflictCount={conflictCount}
         onOpenAI={() => setIsAIOpen(true)}
-        onOpenDeploy={() => setIsDeployOpen(true)}
+        onOpenDeploy={() => handleOpenDeploy('quick')}
         onOpenBlueprint={() => setIsBlueprintOpen(true)}
         onOpenImport={() => setIsImportOpen(true)}
         onOpenAIDoctor={() => setIsDoctorOpen(true)}
@@ -177,7 +199,7 @@ export default function ArchitectPage() {
         <ModuleSidebar />
 
         {/* Center: ReactFlow canvas */}
-        <main className="relative flex-1 overflow-hidden">
+        <main className="relative @container flex-1 overflow-hidden">
           <h1 className="sr-only">XIVIZLEY — Görsel Homelab & Docker Compose Mimarı</h1>
           <ArchitectCanvas
             onOpenStoryCard={() => setIsStoryCardOpen(true)}
@@ -190,12 +212,33 @@ export default function ArchitectPage() {
         <OutputPanel
           isOpen={isPanelOpen}
           onToggle={togglePanel}
-          onOpenDeploy={() => setIsDeployOpen(true)}
+          onOpenDeploy={() => handleOpenDeploy('quick')}
         />
       </div>
 
+      {/* Mobile Bottom Navigation Bar (md:hidden) */}
+      <MobileBottomBar
+        nodeCount={nodeCount}
+        conflictCount={conflictCount}
+        isInspectorOpen={isPanelOpen}
+        onOpenModules={() => setIsMobileModulesOpen(true)}
+        onToggleInspector={togglePanel}
+        onOpenDeploy={handleOpenDeploy}
+      />
+
+      {/* Mobile Module & Template Drawer (md:hidden) */}
+      <MobileModuleDrawer
+        isOpen={isMobileModulesOpen}
+        onClose={() => setIsMobileModulesOpen(false)}
+        onToast={toast}
+      />
+
       {/* Modals */}
-      <DeployModal isOpen={isDeployOpen} onClose={() => setIsDeployOpen(false)} />
+      <DeployModal
+        isOpen={isDeployOpen}
+        onClose={() => setIsDeployOpen(false)}
+        initialTab={deployInitialTab}
+      />
       <BlueprintModal isOpen={isBlueprintOpen} onClose={() => setIsBlueprintOpen(false)} />
       <AIAssistantModal isOpen={isAIOpen} onClose={() => setIsAIOpen(false)} />
       <AIDoctorModal
@@ -246,7 +289,7 @@ export default function ArchitectPage() {
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
         onOpenAI={() => setIsAIOpen(true)}
-        onOpenDeploy={() => setIsDeployOpen(true)}
+        onOpenDeploy={() => handleOpenDeploy('quick')}
         onToast={toast}
       />
       <ComposeImportModal

@@ -28,8 +28,9 @@ import {
   Gift,
   FileText,
   Crown,
+  CircleDollarSign,
 } from 'lucide-react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
 import { useI18nStore, useTranslation } from '@/lib/i18n/store';
 import { useArchitectStore } from '@/store/useArchitectStore';
@@ -39,6 +40,7 @@ import { ThemeSelector } from './ThemeSelector';
 import { exportCanvasAsPng } from '@/lib/utils/exportCanvasImage';
 import { openLeadMagnetModal } from './LeadMagnetModal';
 import { InstagramIcon } from '@/components/modals/StoryCardModal';
+import { isCommercialAdsDisabled } from '@/lib/utils/adPolicy';
 
 interface NavbarProps {
   conflictCount?: number;
@@ -78,17 +80,23 @@ export function Navbar({
   onToast,
 }: NavbarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const isArchitect = pathname === '/architect' || !!onOpenDeploy || !!onOpenAI;
 
   const { data: session } = useSession();
   const { t } = useTranslation();
   const { lang, setLang } = useI18nStore();
-  const isTr = lang === 'tr';
-  const isPt = lang === 'pt';
+  // /en routes always render in English regardless of the persisted UI language
+  const isEnglishRoute = pathname === '/en' || pathname.startsWith('/en/');
+  const effectiveLang = isEnglishRoute ? 'en' : lang;
+  const isTr = effectiveLang === 'tr';
+  const isPt = effectiveLang === 'pt';
 
   const [isToolsOpen, setIsToolsOpen] = useState(false);
   const toolsRef = useRef<HTMLDivElement>(null);
+  const [isExploreOpen, setIsExploreOpen] = useState(false);
+  const exploreRef = useRef<HTMLDivElement>(null);
 
   const exportToJson = useArchitectStore((s) => s.exportToJson);
   const nodes = useArchitectStore((s) => s.nodes);
@@ -96,16 +104,26 @@ export function Navbar({
   const isLiveConnected = useLiveAgentStore((s) => s.isConnected);
   const liveStats = useLiveAgentStore((s) => s.stats);
 
-  // Close tools dropdown on outside click
+  // Close dropdowns on outside click
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
       if (toolsRef.current && !toolsRef.current.contains(e.target as Node)) {
         setIsToolsOpen(false);
       }
+      if (exploreRef.current && !exploreRef.current.contains(e.target as Node)) {
+        setIsExploreOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
+
+  // Close menus on route change
+  useEffect(() => {
+    setIsExploreOpen(false);
+    setIsMobileMenuOpen(false);
+    setIsToolsOpen(false);
+  }, [pathname]);
 
   const handleSave = () => {
     if (nodes.length === 0) {
@@ -182,13 +200,13 @@ export function Navbar({
   };
 
   return (
-    <header className="sticky top-0 z-50 shrink-0 w-full border-b border-[#2B1A42] bg-[#090514]/95 backdrop-blur-md">
+    <header className="sticky top-0 z-50 shrink-0 w-full max-w-full border-b border-[#2B1A42] bg-[#090514]/95 backdrop-blur-md">
       <nav
-        className="flex h-14 shrink-0 items-center justify-between px-3 sm:px-6"
+        className="flex h-14 shrink-0 items-center justify-between px-3 sm:px-6 max-w-full"
         aria-label={isTr ? "Ana menü" : "Main menu"}
       >
         {/* ── Left: Logo & Navigation ── */}
-        <div className="flex items-center gap-3 sm:gap-6 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <Link
             href="/"
             className="flex items-center shrink-0 min-w-[130px] sm:min-w-[155px] hover:opacity-90 transition-opacity"
@@ -204,9 +222,28 @@ export function Navbar({
               unoptimized
             />
           </Link>
+          {isArchitect && (
+            <span className="hidden sm:inline-flex items-center gap-1 rounded-[2px] bg-[#1E1235] border border-[#8B5CF6]/50 px-2 py-0.5 text-[10px] font-mono font-bold text-[#C084FC]">
+              ARCHITECH
+            </span>
+          )}
 
           {/* Navigation Links */}
-          <div className="hidden md:flex items-center gap-1 pl-4 border-l border-[#2B1A42]" role="list">
+          <div className="hidden lg:flex items-center gap-1 pl-4 border-l border-[#2B1A42]" role="list">
+            <Link
+              href="/architect"
+              className={cn(
+                "flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 text-xs font-mono font-semibold transition-all shrink-0 border",
+                pathname === '/architect'
+                  ? "bg-[#1E1235] text-[#8B5CF6] border-[#8B5CF6]"
+                  : "bg-[#120A21] text-[#F5F3FF] border-[#2B1A42] hover:bg-[#1E1235] hover:text-[#C084FC] hover:border-[#8B5CF6] active:text-[#8B5CF6]"
+              )}
+              role="listitem"
+            >
+              <Box className="h-3.5 w-3.5 text-[#C084FC]" />
+              <span>Architech</span>
+            </Link>
+
             <Link
               href="/suite"
               className={cn(
@@ -218,9 +255,9 @@ export function Navbar({
               role="listitem"
             >
               <Sparkles className="h-3.5 w-3.5 text-[#C084FC]" />
-              <span>Suite</span>
+              <span>Space</span>
               <span className="rounded-[2px] bg-[#120A21] border border-[#2B1A42] px-1.5 py-0.5 text-[9px] font-mono font-bold text-[#C084FC]">
-                {PLATFORM_STATS.suiteStage}
+                Cloud
               </span>
             </Link>
 
@@ -236,85 +273,122 @@ export function Navbar({
             >
               <Boxes className="h-3.5 w-3.5 text-[#C084FC]" />
               <span>{isTr ? 'Şablonlar' : isPt ? 'Modelos' : 'Templates'}</span>
-              <span className="rounded-[2px] bg-[#120A21] border border-[#2B1A42] px-1.5 py-0.5 text-[9px] font-mono font-bold text-[#C084FC]">31</span>
+              <span className="rounded-[2px] bg-[#120A21] border border-[#2B1A42] px-1.5 py-0.5 text-[9px] font-mono font-bold text-[#C084FC]">{PLATFORM_STATS.totalTemplates}</span>
             </Link>
 
             {/* In Architect canvas mode, hide marketing links to prevent crushing the logo */}
             {!isArchitect && (
-              <>
+              <div className="relative" ref={exploreRef}>
                 <button
-                  onClick={() => openLeadMagnetModal()}
-                  className="flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 text-xs font-mono font-semibold text-[#F5F3FF] hover:bg-[#1E1235] hover:text-[#C084FC] hover:border-[#8B5CF6] active:text-[#8B5CF6] border border-[#2B1A42] bg-[#120A21] transition-all shrink-0 cursor-pointer"
-                  role="listitem"
-                  title={isTr ? 'Ücretsiz Self-Host Rehberi & Docker Şablonları' : isPt ? 'Guia Self-Hosted Grátis & Modelos Docker' : 'Free Self-Hosting Guide & Docker Templates'}
+                  onClick={() => setIsExploreOpen(!isExploreOpen)}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 text-xs font-mono font-medium transition-all shrink-0 border cursor-pointer",
+                    isExploreOpen
+                      ? "bg-[#1E1235] text-[#C084FC] border-[#8B5CF6]"
+                      : "bg-[#120A21] text-[#A19BAF] border-[#2B1A42] hover:bg-[#1E1235] hover:text-[#F5F3FF] hover:border-[#8B5CF6]"
+                  )}
+                  aria-expanded={isExploreOpen}
                 >
-                  <Gift className="h-3.5 w-3.5 text-[#C084FC]" />
-                  <span>{isTr ? 'Ücretsiz Rehber' : isPt ? 'Guia Grátis' : 'Free Guide'}</span>
+                  <Compass className="h-3.5 w-3.5 text-[#C084FC]" />
+                  <span>{isTr ? 'Keşfet' : isPt ? 'Explorar' : 'Explore'}</span>
+                  <ChevronDown className={cn('h-3.5 w-3.5 text-[#8B7D9E] transition-transform', isExploreOpen && 'rotate-180')} />
                 </button>
-                <Link
-                  href="/feed"
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 text-xs font-mono font-medium transition-all shrink-0",
-                    pathname === '/feed'
-                      ? "bg-[#120A21] text-[#8B5CF6] border border-[#2B1A42]"
-                      : "text-[#A19BAF] hover:bg-[#120A21] hover:text-[#F5F3FF] active:text-[#8B5CF6]"
-                  )}
-                  role="listitem"
-                >
-                  <Compass className={cn("h-3.5 w-3.5", pathname === '/feed' ? "text-[#8B5CF6]" : "text-[#8B7D9E]")} />
-                  <span>{isTr ? 'Topluluk' : isPt ? 'Comunidade' : 'Community'}</span>
-                </Link>
-                <Link
-                  href="/guide"
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 text-xs font-mono font-medium transition-all shrink-0",
-                    pathname === '/guide'
-                      ? "bg-[#120A21] text-[#8B5CF6] border border-[#2B1A42]"
-                      : "text-[#A19BAF] hover:bg-[#120A21] hover:text-[#F5F3FF] active:text-[#8B5CF6]"
-                  )}
-                  role="listitem"
-                >
-                  <BookOpen className={cn("h-3.5 w-3.5", pathname === '/guide' ? "text-[#8B5CF6]" : "text-[#8B7D9E]")} />
-                  <span>{isTr ? 'Rehber' : isPt ? 'Guia' : 'Guide'}</span>
-                </Link>
-                <Link
-                  href="/blog"
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 text-xs font-mono font-medium transition-all shrink-0",
-                    pathname === '/blog' || pathname.startsWith('/blog/')
-                      ? "bg-[#120A21] text-[#8B5CF6] border border-[#2B1A42]"
-                      : "text-[#A19BAF] hover:bg-[#120A21] hover:text-[#F5F3FF] active:text-[#8B5CF6]"
-                  )}
-                  role="listitem"
-                >
-                  <span>Blog</span>
-                </Link>
-                <Link
-                  href="/forum"
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 text-xs font-mono font-medium transition-all shrink-0",
-                    pathname === '/forum' || pathname.startsWith('/forum/')
-                      ? "bg-[#120A21] text-[#8B5CF6] border border-[#2B1A42]"
-                      : "text-[#A19BAF] hover:bg-[#120A21] hover:text-[#F5F3FF] active:text-[#8B5CF6]"
-                  )}
-                  role="listitem"
-                >
-                  <span>Forum</span>
-                </Link>
-                <Link
-                  href="/destek"
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 text-xs font-mono font-medium transition-all shrink-0",
-                    pathname === '/destek'
-                      ? "bg-[#120A21] text-[#8B5CF6] border border-[#2B1A42]"
-                      : "text-[#A19BAF] hover:bg-[#120A21] hover:text-[#F5F3FF] active:text-[#8B5CF6]"
-                  )}
-                  role="listitem"
-                >
-                  <LifeBuoy className={cn("h-3.5 w-3.5", pathname === '/destek' ? "text-[#8B5CF6]" : "text-[#8B7D9E]")} />
-                  <span>{isTr ? 'Destek' : isPt ? 'Suporte' : 'Support'}</span>
-                </Link>
-              </>
+
+                {isExploreOpen && (
+                  <div className="absolute left-0 mt-2 w-64 overflow-hidden rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-1.5 shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-top-2 duration-150 z-50">
+                    <button
+                      onClick={() => {
+                        setIsExploreOpen(false);
+                        openLeadMagnetModal();
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-[2px] px-3 py-2 text-xs font-mono font-medium text-[#F5F3FF] hover:bg-[#1E1235] hover:text-[#C084FC] transition-colors text-left cursor-pointer"
+                    >
+                      <Gift className="h-4 w-4 text-[#C084FC] shrink-0" />
+                      <div>
+                        <p className="font-semibold leading-tight">{isTr ? 'Ücretsiz Rehber' : isPt ? 'Guia Grátis' : 'Free Guide'}</p>
+                        <p className="text-[10px] text-[#8B7D9E]">{isTr ? 'Self-Host & Docker E-Kitap' : 'Self-Host & Docker E-Book'}</p>
+                      </div>
+                    </button>
+                    <Link
+                      href="/feed"
+                      onClick={() => setIsExploreOpen(false)}
+                      className="flex w-full items-center gap-2.5 rounded-[2px] px-3 py-2 text-xs font-mono font-medium text-[#F5F3FF] hover:bg-[#1E1235] hover:text-[#C084FC] transition-colors text-left"
+                    >
+                      <Compass className="h-4 w-4 text-[#C084FC] shrink-0" />
+                      <div>
+                        <p className="font-semibold leading-tight">{isTr ? 'Topluluk' : isPt ? 'Comunidade' : 'Community'}</p>
+                        <p className="text-[10px] text-[#8B7D9E]">{isTr ? 'Paylaşılan mimariler' : 'Shared architectures'}</p>
+                      </div>
+                    </Link>
+                    <Link
+                      href="/guide"
+                      onClick={() => setIsExploreOpen(false)}
+                      className="flex w-full items-center gap-2.5 rounded-[2px] px-3 py-2 text-xs font-mono font-medium text-[#F5F3FF] hover:bg-[#1E1235] hover:text-[#C084FC] transition-colors text-left"
+                    >
+                      <BookOpen className="h-4 w-4 text-[#C084FC] shrink-0" />
+                      <div>
+                        <p className="font-semibold leading-tight">{isTr ? 'Rehber' : isPt ? 'Guia' : 'Guide'}</p>
+                        <p className="text-[10px] text-[#8B7D9E]">{isTr ? 'Docker kurulum rehberleri' : 'Docker setup guides'}</p>
+                      </div>
+                    </Link>
+                    <Link
+                      href="/compare"
+                      onClick={() => setIsExploreOpen(false)}
+                      className="flex w-full items-center gap-2.5 rounded-[2px] px-3 py-2 text-xs font-mono font-medium text-[#F5F3FF] hover:bg-[#1E1235] hover:text-[#C084FC] transition-colors text-left"
+                    >
+                      <Boxes className="h-4 w-4 text-[#C084FC] shrink-0" />
+                      <div>
+                        <p className="font-semibold leading-tight">{isTr ? 'Karşılaştır' : 'Compare'}</p>
+                        <p className="text-[10px] text-[#8B7D9E]">vs Coolify, Portainer, CasaOS</p>
+                      </div>
+                    </Link>
+                    <Link
+                      href="/pricing"
+                      onClick={() => setIsExploreOpen(false)}
+                      className="flex w-full items-center gap-2.5 rounded-[2px] px-3 py-2 text-xs font-mono font-medium text-[#F5F3FF] hover:bg-[#1E1235] hover:text-[#C084FC] transition-colors text-left"
+                    >
+                      <CircleDollarSign className="h-4 w-4 text-[#C084FC] shrink-0" />
+                      <div>
+                        <p className="font-semibold leading-tight">{isTr ? 'Fiyatlandırma' : 'Pricing'}</p>
+                        <p className="text-[10px] text-[#8B7D9E]">{isTr ? 'Ücretsiz yazılım, şeffaf maliyet' : 'Free software, clear costs'}</p>
+                      </div>
+                    </Link>
+                    <Link
+                      href="/blog"
+                      onClick={() => setIsExploreOpen(false)}
+                      className="flex w-full items-center gap-2.5 rounded-[2px] px-3 py-2 text-xs font-mono font-medium text-[#F5F3FF] hover:bg-[#1E1235] hover:text-[#C084FC] transition-colors text-left"
+                    >
+                      <FileText className="h-4 w-4 text-[#C084FC] shrink-0" />
+                      <div>
+                        <p className="font-semibold leading-tight">Blog</p>
+                        <p className="text-[10px] text-[#8B7D9E]">{isTr ? 'Güncellemeler ve makaleler' : 'Updates & articles'}</p>
+                      </div>
+                    </Link>
+                    <Link
+                      href="/forum"
+                      onClick={() => setIsExploreOpen(false)}
+                      className="flex w-full items-center gap-2.5 rounded-[2px] px-3 py-2 text-xs font-mono font-medium text-[#F5F3FF] hover:bg-[#1E1235] hover:text-[#C084FC] transition-colors text-left"
+                    >
+                      <Compass className="h-4 w-4 text-[#C084FC] shrink-0" />
+                      <div>
+                        <p className="font-semibold leading-tight">Forum</p>
+                        <p className="text-[10px] text-[#8B7D9E]">{isTr ? 'Tartışma ve yardımlaşma' : 'Discussions & help'}</p>
+                      </div>
+                    </Link>
+                    <Link
+                      href="/destek"
+                      onClick={() => setIsExploreOpen(false)}
+                      className="flex w-full items-center gap-2.5 rounded-[2px] px-3 py-2 text-xs font-mono font-medium text-[#F5F3FF] hover:bg-[#1E1235] hover:text-[#C084FC] transition-colors text-left"
+                    >
+                      <LifeBuoy className="h-4 w-4 text-[#C084FC] shrink-0" />
+                      <div>
+                        <p className="font-semibold leading-tight">{isTr ? 'Destek' : isPt ? 'Suporte' : 'Support'}</p>
+                        <p className="text-[10px] text-[#8B7D9E]">{isTr ? 'Soru ve geri bildirim' : 'Help & feedback'}</p>
+                      </div>
+                    </Link>
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -344,7 +418,7 @@ export function Navbar({
               </button>
             )}
 
-            {/* 2.8 Canlı Sunucu (Live Agent) */}
+            {/* 2.8 Canlı Sunucu (XIVIZLEY Sentinel Telemetri Radarı) */}
             {onOpenLiveAgent && (
               <button
                 onClick={onOpenLiveAgent}
@@ -354,9 +428,10 @@ export function Navbar({
                     ? 'border-emerald-500/50 bg-[#120A21] text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.25)] hover:bg-[#1E1235]'
                     : 'border-[#2B1A42] bg-[#120A21] text-[#A19BAF] hover:border-[#8B5CF6] hover:text-[#F5F3FF]'
                 )}
+                title={isTr ? "XIVIZLEY Sentinel — Canlı VDS Telemetri ve Sağlık Radarı" : "XIVIZLEY Sentinel — Live VDS Telemetry and Health Radar"}
               >
                 <Radio className={cn('h-3.5 w-3.5', isLiveConnected ? 'text-emerald-400 animate-pulse' : 'text-[#C084FC]')} />
-                <span>{isLiveConnected ? `● ${isTr ? 'VDS Canlı' : isPt ? 'VDS Ao Vivo' : 'VDS Live'} (%${liveStats?.cpuUsage ?? 0})` : (isTr ? 'Canlı Sunucu' : isPt ? 'Servidor Ao Vivo' : 'Live Server')}</span>
+                <span>{isLiveConnected ? `● Sentinel (%${liveStats?.cpuUsage ?? 0})` : 'Sentinel Radar'}</span>
               </button>
             )}
 
@@ -435,8 +510,8 @@ export function Navbar({
                       >
                         <FileUp className="h-4 w-4 text-[#C084FC] shrink-0" />
                         <div>
-                          <p className="font-semibold leading-tight">{isTr ? 'Compose Yükle' : isPt ? 'Importar Compose' : 'Import Compose'}</p>
-                          <p className="text-[10px] text-[#8B7D9E]">{isTr ? 'docker-compose.yml aktar' : isPt ? 'Importar docker-compose.yml' : 'Import docker-compose.yml'}</p>
+                          <p className="font-semibold leading-tight">{isTr ? 'Tersine Mühendislik' : isPt ? 'Engenharia Reversa' : 'Reverse Engineering'}</p>
+                          <p className="text-[10px] text-[#8B7D9E]">{isTr ? 'Compose & Docker Run aktar' : isPt ? 'Importar Compose & Docker Run' : 'Import Compose & Docker Run'}</p>
                         </div>
                       </button>
                     )}
@@ -539,7 +614,7 @@ export function Navbar({
                     <span className="hidden xl:inline">[ DIN // BLUEPRINT ]</span>
                   </button>
                 )}
-                {onOpenPro && (
+                {onOpenPro && !isCommercialAdsDisabled() && (
                   <button
                     onClick={onOpenPro}
                     title={isTr ? "Bizi Paylaş, Ömür Boyu VIP Lisansı Anında Kap!" : "Share & Get Free Lifetime VIP!"}
@@ -572,7 +647,7 @@ export function Navbar({
           {!isArchitect && (
             <Link
               href="/architect"
-              className="hidden sm:flex items-center gap-1.5 rounded-[2px] bg-[#8B5CF6] hover:bg-[#7C3AED] px-3.5 py-1.5 text-xs font-mono font-bold text-white shadow-[0_0_20px_rgba(139,92,246,0.35)] transition-all hover:scale-[1.02] active:scale-95"
+              className="hidden lg:flex items-center gap-1.5 rounded-[2px] bg-[#8B5CF6] hover:bg-[#7C3AED] px-3.5 py-1.5 text-xs font-mono font-bold text-white shadow-[0_0_20px_rgba(139,92,246,0.35)] transition-all hover:scale-[1.02] active:scale-95"
             >
               <span>{isTr ? 'Tasarlamaya Başla' : isPt ? 'Começar a Criar' : 'Start Building'}</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -599,11 +674,18 @@ export function Navbar({
           {/* Language Switcher */}
           <button
             onClick={() => {
+              if (isEnglishRoute) {
+                setLang('tr');
+                router.push(pathname.replace(/^\/en(\/|$)/, '$1') || '/');
+                return;
+              }
               const nextLang = lang === 'tr' ? 'en' : lang === 'en' ? 'pt' : 'tr';
               setLang(nextLang);
             }}
             aria-label={
-              lang === 'tr'
+              isEnglishRoute
+                ? 'Türkçeye geç'
+                : lang === 'tr'
                 ? 'Switch to English'
                 : lang === 'en'
                 ? 'Mudar para Português'
@@ -611,7 +693,7 @@ export function Navbar({
             }
             className="flex h-7 w-8 items-center justify-center rounded-[2px] border border-[#2B1A42] bg-[#120A21] text-[11px] font-mono font-bold text-[#A19BAF] transition-colors hover:border-[#8B5CF6] hover:text-[#F5F3FF]"
           >
-            {lang.toUpperCase()}
+            {effectiveLang.toUpperCase()}
           </button>
 
           {/* User profile / Login button */}
@@ -628,13 +710,13 @@ export function Navbar({
                 />
               )}
               <span className="text-xs font-mono text-[#F5F3FF] font-medium hidden lg:inline-block">
-                {session.user.name?.split(' ')[0] || 'Kullanıcı'}
+                {session.user.name?.split(' ')[0] || (isTr ? 'Kullanıcı' : 'User')}
               </span>
               <button
                 onClick={() => signOut({ callbackUrl: '/' })}
                 className="rounded-[2px] bg-[#120A21] hover:bg-red-950/60 hover:text-red-400 hover:border-red-500/40 border border-[#2B1A42] px-2.5 py-1 text-[11px] font-mono font-medium text-[#A19BAF] transition-colors"
               >
-                {t('nav.logout')}
+                {isTr ? 'Çıkış Yap' : isPt ? 'Sair' : 'Sign Out'}
               </button>
             </div>
           ) : (
@@ -642,15 +724,15 @@ export function Navbar({
               href="/login"
               className="rounded-[2px] border border-[#8B5CF6] bg-[#7C3AED] hover:bg-[#6D28D9] px-3 py-1 text-xs font-mono font-semibold text-white transition-colors shadow-[0_0_10px_rgba(139,92,246,0.25)]"
             >
-              {t('nav.login')}
+              {isTr ? 'Giriş Yap' : isPt ? 'Entrar' : 'Sign In'}
             </Link>
           )}
 
-          {/* Mobile Hamburger Toggle (Non-Architect pages) */}
+          {/* Mobile/Tablet Hamburger Toggle (Non-Architect pages) */}
           {!isArchitect && (
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="flex md:hidden items-center justify-center rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-1.5 text-[#A19BAF] hover:text-[#F5F3FF] transition-colors"
+              className="flex lg:hidden items-center justify-center rounded-[2px] border border-[#2B1A42] bg-[#120A21] p-1.5 text-[#A19BAF] hover:text-[#F5F3FF] transition-colors"
               aria-label={isTr ? "Menüyü Aç/Kapat" : isPt ? "Alternar Menu" : "Toggle Menu"}
             >
               {isMobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -659,9 +741,25 @@ export function Navbar({
         </div>
       </nav>
 
-      {/* Mobile Navigation Drawer */}
+      {/* Mobile/Tablet Navigation Drawer */}
       {isMobileMenuOpen && !isArchitect && (
-        <div className="md:hidden border-t border-[#2B1A42] bg-[#090514]/98 backdrop-blur-xl px-5 py-4 space-y-2.5 animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="lg:hidden border-t border-[#2B1A42] bg-[#090514]/98 backdrop-blur-xl px-5 py-4 space-y-2.5 animate-in fade-in slide-in-from-top-2 duration-150">
+          <Link
+            href="/architect"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className={cn(
+              "flex items-center justify-between py-2 text-xs font-mono font-semibold transition-colors",
+              pathname === '/architect' ? "text-[#8B5CF6]" : "text-[#F5F3FF] hover:text-[#C084FC] active:text-[#8B5CF6]"
+            )}
+          >
+            <span className="flex items-center gap-2">
+              <Box className="h-4 w-4 text-[#C084FC]" />
+              XIVIZLEY Architech
+            </span>
+            <span className="rounded-[2px] bg-[#120A21] border border-[#2B1A42] px-2 py-0.5 text-[10px] font-mono font-bold text-[#C084FC]">
+              {isTr ? 'Tuval' : isPt ? 'Tela' : 'Canvas'}
+            </span>
+          </Link>
           <Link
             href="/suite"
             onClick={() => setIsMobileMenuOpen(false)}
@@ -672,10 +770,10 @@ export function Navbar({
           >
             <span className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-[#C084FC]" />
-              XIVIZLEY Suite (Self-Hosted)
+              XIVIZLEY Space
             </span>
             <span className="rounded-[2px] bg-[#120A21] border border-[#2B1A42] px-2 py-0.5 text-[10px] font-mono font-bold text-[#C084FC]">
-              {PLATFORM_STATS.suiteStage}
+              Cloud
             </span>
           </Link>
           <Link
@@ -690,7 +788,7 @@ export function Navbar({
               <Boxes className="h-4 w-4 text-[#C084FC]" />
               {isTr ? 'Şablonlar' : isPt ? 'Modelos' : 'Templates'}
             </span>
-            <span className="rounded-[2px] bg-[#120A21] border border-[#2B1A42] px-2 py-0.5 text-[10px] font-mono text-[#C084FC]">31</span>
+            <span className="rounded-[2px] bg-[#120A21] border border-[#2B1A42] px-2 py-0.5 text-[10px] font-mono text-[#C084FC]">{PLATFORM_STATS.totalTemplates}</span>
           </Link>
           <button
             onClick={() => {
@@ -726,6 +824,28 @@ export function Navbar({
           >
             <BookOpen className={cn("h-4 w-4", pathname === '/guide' ? "text-[#8B5CF6]" : "text-[#8B7D9E]")} />
             <span>{isTr ? 'Rehber' : isPt ? 'Guia' : 'Guide'}</span>
+          </Link>
+          <Link
+            href="/compare"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className={cn(
+              "flex items-center gap-2 py-2 text-xs font-mono font-medium transition-colors",
+              pathname === '/compare' ? "text-[#8B5CF6]" : "text-[#A19BAF] hover:text-[#F5F3FF] active:text-[#8B5CF6]"
+            )}
+          >
+            <Boxes className={cn("h-4 w-4", pathname === '/compare' ? "text-[#8B5CF6]" : "text-[#8B7D9E]")} />
+            <span>{isTr ? 'Karşılaştır' : 'Compare'}</span>
+          </Link>
+          <Link
+            href="/pricing"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className={cn(
+              "flex items-center gap-2 py-2 text-xs font-mono font-medium transition-colors",
+              pathname === '/pricing' ? "text-[#8B5CF6]" : "text-[#A19BAF] hover:text-[#F5F3FF] active:text-[#8B5CF6]"
+            )}
+          >
+            <CircleDollarSign className={cn("h-4 w-4", pathname === '/pricing' ? "text-[#8B5CF6]" : "text-[#8B7D9E]")} />
+            <span>{isTr ? 'Fiyatlandırma' : 'Pricing'}</span>
           </Link>
           <Link
             href="/blog"

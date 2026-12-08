@@ -5,6 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import rateLimit from '@/lib/rateLimit';
+import { getClientIp } from '@/lib/security/http';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,19 +16,6 @@ const limiter = rateLimit({
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_PAYLOAD_BYTES = 64 * 1024; // 64 KB
-
-function getClientIp(req: NextRequest): string {
-  // If behind Cloudflare, cf-connecting-ip is set by the Cloudflare edge and cannot be spoofed by the client
-  const cfIp = req.headers.get('cf-connecting-ip')?.trim();
-  if (cfIp) return cfIp;
-
-  // If not Cloudflare, read x-real-ip from direct reverse proxy
-  const realIp = req.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp;
-
-  // Safe fallback (do not trust arbitrary spoofed x-forwarded-for headers)
-  return '127.0.0.1';
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -142,23 +130,36 @@ export async function POST(req: NextRequest) {
 
     console.log('[XIVIZLEY SUPPORT] New Ticket Created:', ticketData.ticketId);
 
-    // Asynchronously send confirmation email if configured
-    import('@/lib/email').then(({ sendTicketConfirmationEmail }) => {
-      sendTicketConfirmationEmail(ticketData.email, ticketData.name, ticketId, ticketData.subject, ticketData.message).catch((e) =>
-        console.error('[Ticket Email Error]:', e)
-      );
-    });
+    // Yan etkiler yanıttan ÖNCE beklenir. Önceden fire-and-forget'ti; Vercel yanıt
+    // döndükten sonra lambda'yı dondurduğu için onay e-postası ve CRM fırsatı
+    // sessizce kaybolabiliyordu (bkz. doküman 4.9).
+    const [{ sendTicketConfirmationEmail }, { createCrmDeal }] = await Promise.all([
+      import('@/lib/email'),
+      import('@/lib/sendpulse'),
+    ]);
 
-    // Create deal in CRM if configured
-    import('@/lib/sendpulse').then(({ createCrmDeal }) => {
-      createCrmDeal(`Destek #${ticketId}: ${ticketData.name} (${ticketData.subject})`).catch((e) =>
-        console.error('[Ticket CRM Deal Error]:', e)
-      );
-    });
+    const [confirmation, deal] = await Promise.all([
+      sendTicketConfirmationEmail(
+        ticketData.email,
+        ticketData.name,
+        ticketId,
+        ticketData.subject,
+        ticketData.message
+      ),
+      createCrmDeal(`Destek #${ticketId}: ${ticketData.name} (${ticketData.subject})`),
+    ]);
+
+    if (!confirmation.success) {
+      console.error('[Ticket Email Error]:', confirmation.error ?? 'bilinmeyen hata');
+    }
+    if (!deal.success) {
+      console.error('[Ticket CRM Deal Error]:', deal.error ?? 'bilinmeyen hata');
+    }
 
     return NextResponse.json({
       success: true,
       ticketId,
+      confirmationEmail: confirmation.success ? 'sent' : 'failed',
       message: `Destek talebiniz başarıyla oluşturuldu (#${ticketId}). Uzman ekibimiz en kısa sürede (${ticketData.email}) adresinize geri dönüş yapacaktır.`,
       ticket: ticketData,
     });
