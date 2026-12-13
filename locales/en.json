@@ -71,9 +71,9 @@
   },
   "landing": {
     "badge": "Visual Docker & Self-Hosting Architecture Platform",
-    "heroLine1": "Design your self-hosted stack.",
-    "heroLine2": "Visualize your infrastructure.",
-    "heroLine3": "Generate Docker Compose.",
+    "heroLine1": "Self-hosting, made simple.",
+    "heroLine2": "Design your Docker architecture visually.",
+    "heroLine3": "Catch conflicts before you deploy.",
     "subtitle": "XIVIZLEY is a visual infrastructure tool for self-hosters and server administrators. Drag and connect containers, detect port conflicts instantly, and generate error-free docker-compose.yml in one click.",
     "startBuilding": "Start Building",
     "exploreTemplates": "Explore Stacks (38)",

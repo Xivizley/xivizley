@@ -281,30 +281,30 @@ export function LandingView({ initialLang }: { initialLang?: 'tr' | 'en' | 'pt' 
                   >
                     {isTr ? (
                       <>
-                        Kendi Sunucunu<br />
-                        <span style={{ color: '#C084FC' }}>Görsel Olarak</span><br />
-                        Tasarla.
+                        Self-host&apos;un<br />
+                        <span style={{ color: '#C084FC' }}>en basit</span><br />
+                        hâli.
                       </>
                     ) : isPt ? (
                       <>
-                        Projete Seu Servidor<br />
-                        <span style={{ color: '#C084FC' }}>Visualmente,</span><br />
-                        Deploy em 1-Clique.
+                        Self-host<br />
+                        <span style={{ color: '#C084FC' }}>do jeito</span><br />
+                        mais simples.
                       </>
                     ) : (
                       <>
-                        Design Your Server<br />
-                        <span style={{ color: '#C084FC' }}>Architecture</span><br />
-                        Visually.
+                        Self-hosting,<br />
+                        <span style={{ color: '#C084FC' }}>made</span><br />
+                        simple.
                       </>
                     )}
                   </h1>
                   <p className="text-[15px] text-[#A19BAF] leading-relaxed max-w-xl font-mono">
                     {isTr
-                      ? `Karmaşık YAML dosyaları ve port çakışmalarıyla uğraşmayı bırakın. ${PLATFORM_STATS.totalModules} Docker servisini tuvalde bağlayın; tek satır SSH komutuyla VDS sunucunuza kurun.`
+                      ? `Docker mimarini görsel tasarla, çakışmaları önceden gör. ${PLATFORM_STATS.totalModules} Docker servisini tuvalde bağlayın; tek satır SSH komutuyla VDS sunucunuza kurun.`
                       : isPt
-                      ? `Pare de lidar com arquivos YAML complexos. Conecte ${PLATFORM_STATS.totalModules} serviços Docker na tela visual e implante no servidor com um único comando SSH.`
-                      : `Stop wrestling with complex YAML files and port conflicts. Connect ${PLATFORM_STATS.totalModules} Docker services on the canvas, deploy to your server with a single SSH command.`}
+                      ? `Desenhe sua arquitetura Docker visualmente e veja conflitos antes de implantar. Conecte ${PLATFORM_STATS.totalModules} serviços Docker na tela e implante no servidor com um único comando SSH.`
+                      : `Design your Docker architecture visually and catch conflicts before you deploy. Connect ${PLATFORM_STATS.totalModules} Docker services on the canvas and ship to your server with a single SSH command.`}
                   </p>
                 </div>
 

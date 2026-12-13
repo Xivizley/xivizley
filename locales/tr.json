@@ -71,9 +71,9 @@
   },
   "landing": {
     "badge": "Görsel Docker & Self-Host Mimarisi Platformu",
-    "heroLine1": "Self-Host Mimarisini Tasarla.",
-    "heroLine2": "Altyapını Görselleştir.",
-    "heroLine3": "Docker Compose Üret.",
+    "heroLine1": "Self-host'un en basit hâli.",
+    "heroLine2": "Docker mimarini görsel tasarla.",
+    "heroLine3": "Çakışmaları önceden gör.",
     "subtitle": "XIVIZLEY, self-host ve sunucu yöneticileri için geliştirilmiş görsel bir altyapı aracıdır. Konteynerlerinizi sürükleyip bağlayın, port çakışmalarını anında tespit edin ve tek tıkla hatasız docker-compose.yml üretin.",
     "startBuilding": "Tasarlamaya Başla",
     "exploreTemplates": "Şablonları Keşfet (38)",

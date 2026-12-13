@@ -71,9 +71,9 @@
   },
   "landing": {
     "badge": "Plataforma Visual de Arquitetura Docker & Self-Hosted",
-    "heroLine1": "Desenhe seu setup self-hosted.",
-    "heroLine2": "Visualize sua infraestrutura.",
-    "heroLine3": "Gere seu Docker Compose.",
+    "heroLine1": "Self-host do jeito mais simples.",
+    "heroLine2": "Desenhe sua arquitetura Docker visualmente.",
+    "heroLine3": "Veja conflitos antes de implantar.",
     "subtitle": "O XIVIZLEY é uma ferramenta visual para administradores de servidores e self-hosting. Conecte containers, detecte conflitos de porta em tempo real e gere um docker-compose.yml perfeito em 1 clique.",
     "startBuilding": "Começar a Criar",
     "exploreTemplates": "Explorar Stacks (38)",
