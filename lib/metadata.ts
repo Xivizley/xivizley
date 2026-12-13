@@ -50,7 +50,7 @@ export const siteMetadata: Metadata = {
   // canonical via buildAlternates() (home page included, app/page.tsx).
   title: {
     template: `%s | ${SITE_NAME}`,
-    default: 'XIVIZLEY — Görsel Self-Host & Docker Mimari Tasarımı',
+    default: "XIVIZLEY — Self-host'un en basit hâli",
   },
   description: PLATFORM_STATS.taglineTr,
   keywords: [
@@ -145,7 +145,7 @@ export const siteMetadata: Metadata = {
     },
   },
   openGraph: {
-    title: 'XIVIZLEY — Görsel Self-Host & Docker Mimari Tasarımı',
+    title: "XIVIZLEY — Self-host'un en basit hâli",
     description: PLATFORM_STATS.taglineTr,
     url: absoluteUrl('/'),
     siteName: SITE_NAME,
@@ -156,7 +156,7 @@ export const siteMetadata: Metadata = {
         url: absoluteUrl('/api/og'),
         width: 1200,
         height: 630,
-        alt: 'XIVIZLEY — Görsel Self-Host & Docker Mimari Tasarımı',
+        alt: "XIVIZLEY — Self-host'un en basit hâli",
       },
       {
         url: absoluteUrl('/og.png'),
@@ -168,7 +168,7 @@ export const siteMetadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'XIVIZLEY — Görsel Self-Host & Docker Mimari Tasarımı',
+    title: "XIVIZLEY — Self-host'un en basit hâli",
     description: PLATFORM_STATS.taglineTr,
     creator: '@xivizley',
     images: [absoluteUrl('/api/og')],
