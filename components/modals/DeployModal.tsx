@@ -302,6 +302,7 @@ export function DeployModal({ isOpen, onClose, initialTab }: DeployModalProps) {
     downloadCommand,
     inspectCommand,
     checkCommand,
+    planCommand,
     runInteractiveCommand,
     rawScriptUrl,
   } = useMemo(() => {
@@ -311,6 +312,7 @@ export function DeployModal({ isOpen, onClose, initialTab }: DeployModalProps) {
         downloadCommand: '',
         inspectCommand: '',
         checkCommand: '',
+        planCommand: '',
         runInteractiveCommand: '',
         rawScriptUrl: '',
       };
@@ -359,12 +361,14 @@ export function DeployModal({ isOpen, onClose, initialTab }: DeployModalProps) {
     const downloadCmd = `curl -sSL "${scriptUrl}" -o deploy.sh`;
     const inspectCmd = `less deploy.sh`;
     const checkCmd = `bash deploy.sh --check`;
+    const planCmd = `bash deploy.sh --plan`;
     const runInteractiveCmd = `bash deploy.sh${flag}`;
     return {
       curlCommand: cmd,
       downloadCommand: downloadCmd,
       inspectCommand: inspectCmd,
       checkCommand: checkCmd,
+      planCommand: planCmd,
       runInteractiveCommand: runInteractiveCmd,
       rawScriptUrl: scriptUrl,
     };
@@ -858,7 +862,7 @@ export function DeployModal({ isOpen, onClose, initialTab }: DeployModalProps) {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#2B1A42] pb-2.5">
                   <div className="flex items-center gap-2 text-xs font-mono text-[#A78BFA] font-bold">
                     <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                    <span>{isTr ? '[GÜVENLİK] Şeffaf & Kontrollü Kurulum (4 Adım)' : '[SECURITY] Transparent & Controlled Deployment (4 Steps)'}</span>
+                    <span>{isTr ? '[GÜVENLİK] Şeffaf & Kontrollü Kurulum (5 Adım)' : '[SECURITY] Transparent & Controlled Deployment (5 Steps)'}</span>
                   </div>
                   <button
                     onClick={() => setShowScriptViewer(!showScriptViewer)}
@@ -884,6 +888,34 @@ export function DeployModal({ isOpen, onClose, initialTab }: DeployModalProps) {
                     <pre className="whitespace-pre"><code>{deployScript}</code></pre>
                   </div>
                 )}
+
+                {/* Primary safe-trial actions */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    onClick={() => handleCopy(checkCommand, 'primary-check')}
+                    className="flex items-center justify-center gap-2 rounded-[2px] bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-4 py-2.5 text-xs font-mono font-bold transition-all shadow-[0_0_12px_rgba(139,92,246,0.25)] active:scale-95 cursor-pointer"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    <span>
+                      {copiedKey === 'primary-check'
+                        ? (isTr ? '✓ Komut kopyalandı' : '✓ Command copied')
+                        : (isTr ? 'Önce denetle' : isPt ? 'Verificar primeiro' : 'Check first')}
+                    </span>
+                    <span className="text-[10px] font-normal opacity-80">--check</span>
+                  </button>
+                  <button
+                    onClick={() => handleCopy(runInteractiveCommand, 'primary-run')}
+                    className="flex items-center justify-center gap-2 rounded-[2px] bg-emerald-950/60 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-500/50 px-4 py-2.5 text-xs font-mono font-bold transition-all active:scale-95 cursor-pointer"
+                  >
+                    <Zap className="h-4 w-4" />
+                    <span>
+                      {copiedKey === 'primary-run'
+                        ? (isTr ? '✓ Komut kopyalandı' : '✓ Command copied')
+                        : (isTr ? 'Kur' : isPt ? 'Instalar' : 'Install')}
+                    </span>
+                    <span className="text-[10px] font-normal opacity-80">{isTr ? 'onaylı' : 'confirmed'}</span>
+                  </button>
+                </div>
 
                 {/* 4 Discrete Honest Steps */}
                 <div className="grid grid-cols-1 gap-2 text-xs font-mono">
@@ -915,10 +947,24 @@ export function DeployModal({ isOpen, onClose, initialTab }: DeployModalProps) {
                     </button>
                   </div>
 
-                  {/* Step 3: Dry-Run Check */}
+                  {/* Step 3: Plan (zero changes) */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 rounded-[2px] bg-[#06030D] border border-[#2B1A42]/60">
                     <div className="flex items-center gap-2 overflow-x-auto">
-                      <span className="text-amber-400 font-bold shrink-0">3. {isTr ? 'Ön Kontrol (Test)' : 'Dry-Run Test'}:</span>
+                      <span className="text-[#A78BFA] font-bold shrink-0">3. {isTr ? 'Planı Gör' : 'Show Plan'}:</span>
+                      <code className="text-[#C4B5FD] select-all whitespace-nowrap">{planCommand}</code>
+                    </div>
+                    <button
+                      onClick={() => handleCopy(planCommand, 'step-plan')}
+                      className="px-2 py-0.5 rounded-[2px] bg-[#120A21] hover:bg-[#1E1235] text-[#A78BFA] border border-[#2B1A42] text-[11px] shrink-0 self-end sm:self-auto cursor-pointer"
+                    >
+                      {copiedKey === 'step-plan' ? (isTr ? '✓ Kopyalandı' : '✓ Copied') : (isTr ? 'Kopyala' : 'Copy')}
+                    </button>
+                  </div>
+
+                  {/* Step 4: Dry-Run Check */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 rounded-[2px] bg-[#06030D] border border-[#2B1A42]/60">
+                    <div className="flex items-center gap-2 overflow-x-auto">
+                      <span className="text-amber-400 font-bold shrink-0">4. {isTr ? 'Ön Kontrol (Test)' : 'Dry-Run Test'}:</span>
                       <code className="text-[#C4B5FD] select-all whitespace-nowrap">{checkCommand}</code>
                     </div>
                     <button
@@ -929,10 +975,10 @@ export function DeployModal({ isOpen, onClose, initialTab }: DeployModalProps) {
                     </button>
                   </div>
 
-                  {/* Step 4: Interactive Run */}
+                  {/* Step 5: Interactive Run */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 rounded-[2px] bg-[#06030D] border border-emerald-500/40">
                     <div className="flex items-center gap-2 overflow-x-auto">
-                      <span className="text-emerald-300 font-bold shrink-0">4. {isTr ? 'Onaylayarak Kur' : 'Interactive Run'}:</span>
+                      <span className="text-emerald-300 font-bold shrink-0">5. {isTr ? 'Onaylayarak Kur' : 'Interactive Run'}:</span>
                       <code className="text-[#E9D5FF] select-all whitespace-nowrap">{runInteractiveCommand}</code>
                     </div>
                     <button

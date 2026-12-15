@@ -522,6 +522,113 @@ ssh root@SUNUCU_IP "durum"`}
         <div className="mb-8 overflow-hidden rounded-2xl border border-slate-800/80">
           <InfraPartnerBar placement="guide-top" className="border-0 bg-transparent" />
         </div>
+
+        {/* Güvenli Deneme Tablosu */}
+        <section
+          id="guvenli-deneme"
+          className="mb-8 rounded-3xl border border-emerald-500/30 bg-[#0e111a] p-6 sm:p-8 shadow-xl"
+        >
+          <div className="flex items-center gap-3 border-b border-slate-800/80 pb-4 mb-5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/30">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-lg sm:text-xl font-bold text-slate-100">
+                {isTr ? 'Güvenli Deneme' : 'Safe Trial'}
+              </h2>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                {isTr
+                  ? 'Sunucunuza dokunmadan önce her adımı tek tek doğrulayın.'
+                  : 'Verify every step before anything touches your server.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="text-[10px] uppercase tracking-wider text-slate-500">
+                  <th className="py-2 pr-4 font-semibold">{isTr ? 'Adım' : 'Step'}</th>
+                  <th className="py-2 pr-4 font-semibold">{isTr ? 'Komut' : 'Command'}</th>
+                  <th className="py-2 pr-4 font-semibold">{isTr ? 'Ne yapar' : 'What it does'}</th>
+                  <th className="py-2 font-semibold">{isTr ? 'Sisteme dokunur mu' : 'Touches host'}</th>
+                </tr>
+              </thead>
+              <tbody className="text-slate-300">
+                {[
+                  {
+                    step: isTr ? '1. Planı gör' : '1. Show plan',
+                    cmd: 'bash deploy.sh --plan',
+                    what: isTr
+                      ? 'Kurulacak servisleri, hedef dizini ve host portlarını listeler.'
+                      : 'Lists services, target directory and host ports.',
+                    touch: isTr ? 'Hayır' : 'No',
+                    safe: true,
+                  },
+                  {
+                    step: isTr ? '2. Ön kontrol' : '2. Pre-flight',
+                    cmd: 'bash deploy.sh --check',
+                    what: isTr
+                      ? 'İşletim sistemi, Docker ve port çakışmalarını doğrular.'
+                      : 'Validates OS, Docker and port conflicts.',
+                    touch: isTr ? 'Hayır' : 'No',
+                    safe: true,
+                  },
+                  {
+                    step: isTr ? '3. Yedek' : '3. Backup',
+                    cmd: isTr ? 'otomatik' : 'automatic',
+                    what: isTr
+                      ? 'Önceki docker-compose.yml .xivizley-backups/ altına kopyalanır.'
+                      : 'Previous docker-compose.yml is copied into .xivizley-backups/.',
+                    touch: isTr ? 'Sadece yedek yazar' : 'Writes backup only',
+                    safe: true,
+                  },
+                  {
+                    step: isTr ? '4. Kur' : '4. Install',
+                    cmd: 'bash deploy.sh',
+                    what: isTr
+                      ? 'Onayınızdan sonra konteynerleri başlatır.'
+                      : 'Starts containers after your confirmation.',
+                    touch: isTr ? 'Evet' : 'Yes',
+                    safe: false,
+                  },
+                  {
+                    step: isTr ? '5. Geri al' : '5. Roll back',
+                    cmd: 'bash xivizley-rollback.sh',
+                    what: isTr
+                      ? 'Son yedeği geri yükler ve yığını yeniden başlatır.'
+                      : 'Restores the last backup and restarts the stack.',
+                    touch: isTr ? 'Evet' : 'Yes',
+                    safe: false,
+                  },
+                ].map((row) => (
+                  <tr key={row.step} className="border-t border-slate-800/60">
+                    <td className="py-2.5 pr-4 font-semibold text-slate-200 whitespace-nowrap">{row.step}</td>
+                    <td className="py-2.5 pr-4">
+                      <code className="rounded bg-[#131724] border border-slate-800 px-1.5 py-0.5 text-[11px] text-indigo-300 whitespace-nowrap">
+                        {row.cmd}
+                      </code>
+                    </td>
+                    <td className="py-2.5 pr-4 text-slate-400">{row.what}</td>
+                    <td className="py-2.5 whitespace-nowrap">
+                      <span
+                        className={cn(
+                          'rounded-full border px-2 py-0.5 text-[10px] font-semibold',
+                          row.safe
+                            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                            : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                        )}
+                      >
+                        {row.touch}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         <div className="space-y-8">
           {filteredSections.map((sec) => {
             const Icon = sec.icon;
